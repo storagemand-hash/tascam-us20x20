@@ -1,4 +1,4 @@
-# hex	anzahl	erster_mitschnitt
+# hex	count	first_capture
 310118011a011b01	2	44_ch1_comp_release_rampe.pcapng
 310118011a011b01610204620201b101c101	4	31b_ch1_eq_low_gain_rampe.pcapng
 310118011a011b017101	5	13b_mixer_rate_48_44.pcapng

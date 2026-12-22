@@ -1,64 +1,64 @@
 #!/bin/bash
-# Richtet alles für das TASCAM US-20x20 auf einem (neuen) Ubuntu-Rechner ein. Als normaler Benutzer ausführen:
+# Sets up everything for the TASCAM US-20x20 on a (new) Ubuntu machine. Run as a normal user:
 #   bash setup.sh
-# Schritte (jeder wird übersprungen, wenn schon erledigt; das Skript kann beliebig oft laufen):
-#   1. fehlende Pakete installieren (fragt vorher)
-#   2. Secure-Boot-Schlüssel (MOK) prüfen; fehlt er: build/setup-mok.sh, neu starten, dann setup.sh nochmal
-#   3. Startmenü-Gruppe "TASCAM US-20x20": "US-20x20: Treiber laden" und "US-20x20: Treiber entladen"
-#   4. Treiber bauen und laden
-# Log: logs/einrichten.log
+# Steps (each is skipped if already done; the script can be run as often as you like):
+#   1. install missing packages (asks first)
+#   2. check the Secure Boot key (MOK); if missing: build/setup-mok.sh, reboot, then run setup.sh again
+#   3. application menu group "TASCAM US-20x20": "US-20x20: Load driver" and "US-20x20: Unload driver"
+#   4. build and load the driver
+# Log: logs/setup.log
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$DIR/logs"
-exec > >(tee -a "$DIR/logs/einrichten.log") 2>&1
+exec > >(tee -a "$DIR/logs/setup.log") 2>&1
 echo; echo "######## $(date '+%F %T')  setup.sh"
 
 ok()   { echo "  [ok]     $*"; }
-fail() { echo "  [FEHLER] $*"; exit 1; }
+fail() { echo "  [ERROR] $*"; exit 1; }
 
-[ "$(id -u)" -ne 0 ] || fail "Bitte als normaler Benutzer ausführen, nicht mit sudo."
-command -v apt-get >/dev/null || fail "Kein apt: gedacht für Ubuntu."
+[ "$(id -u)" -ne 0 ] || fail "Please run as a normal user, not with sudo."
+command -v apt-get >/dev/null || fail "No apt: this is meant for Ubuntu."
 KV=$(uname -r | cut -d- -f1)
 
-echo "== 1. Pakete"
-PAKETE=(build-essential patch "linux-headers-$(uname -r)" "linux-source-$KV" mokutil shim-signed
+echo "== 1. Packages"
+PACKAGES=(build-essential patch "linux-headers-$(uname -r)" "linux-source-$KV" mokutil shim-signed
         alsa-utils pulseaudio-utils)
 KGCC=$(sed -n 's/.*gcc[^)]*) \([0-9]*\)\..*/\1/p' /proc/version | head -1)
-[ -n "$KGCC" ] && PAKETE+=("gcc-$KGCC")
-FEHLT=()
-for p in "${PAKETE[@]}"; do
-  dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" || FEHLT+=("$p")
+[ -n "$KGCC" ] && PACKAGES+=("gcc-$KGCC")
+MISSING=()
+for p in "${PACKAGES[@]}"; do
+  dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" || MISSING+=("$p")
 done
-if [ ${#FEHLT[@]} -eq 0 ]; then
-  ok "alle Pakete vorhanden"
+if [ ${#MISSING[@]} -eq 0 ]; then
+  ok "all packages present"
 else
-  echo "  Es fehlen: ${FEHLT[*]}"
-  read -r -p "  Jetzt mit apt installieren? [j/N] " A
-  [ "$A" = "j" ] || [ "$A" = "J" ] || fail "Abgebrochen. Von Hand: sudo apt install ${FEHLT[*]}"
-  sudo apt-get update && sudo apt-get install -y "${FEHLT[@]}" || fail "apt fehlgeschlagen"
-  ok "installiert"
+  echo "  Missing: ${MISSING[*]}"
+  read -r -p "  Install them now with apt? [y/N] " A
+  [ "$A" = "y" ] || [ "$A" = "Y" ] || fail "Aborted. By hand: sudo apt install ${MISSING[*]}"
+  sudo apt-get update && sudo apt-get install -y "${MISSING[@]}" || fail "apt failed"
+  ok "installed"
 fi
 
 echo "== 2. Secure Boot"
 if mokutil --sb-state 2>/dev/null | grep -q enabled; then
   if sudo test -f /var/lib/shim-signed/mok/MOK.der \
      && sudo mokutil --test-key /var/lib/shim-signed/mok/MOK.der 2>&1 | grep -q "already enrolled"; then
-    ok "Secure Boot an, MOK eingetragen"
+    ok "Secure Boot on, MOK enrolled"
   else
-    echo "  Secure Boot ist an, der Schlüssel zum Signieren fehlt oder ist noch nicht eingetragen."
+    echo "  Secure Boot is on, the signing key is missing or not enrolled yet."
     bash "$DIR/build/setup-mok.sh"
     echo
-    echo "  Nach dem Neustart und 'Enroll MOK' bitte setup.sh noch einmal ausführen."
+    echo "  After the reboot and 'Enroll MOK', please run setup.sh once more."
     exit 0
   fi
 else
-  ok "Secure Boot aus"
+  ok "Secure Boot off"
 fi
 
-echo "== 3. Startmenü"
+echo "== 3. Application menu"
 bash "$DIR/desktop/install.sh" | sed 's/^/  /'
 
-echo "== 4. Treiber bauen und laden"
-bash "$DIR/load-driver.sh" || fail "Treiber laden fehlgeschlagen, siehe logs/treiber.log und logs/bauen.log"
+echo "== 4. Build and load the driver"
+bash "$DIR/load-driver.sh" || fail "Loading the driver failed, see logs/driver.log and logs/build.log"
 echo
-ok "Fertig. Später vor jeder Nutzung: Startmenü \"US-20x20: Treiber laden\" oder bash $DIR/load-driver.sh"
+ok "Done. Later, before each use: application menu \"US-20x20: Load driver\" or bash $DIR/load-driver.sh"

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=US-20x20 Mixer
-Comment=Mixer des TASCAM US-20x20 im Browser öffnen
+Comment=Open the TASCAM US-20x20 mixer in the browser
 Exec=firefox --new-window http://localhost:8020/
 Icon=us20x20-mixer
 Terminal=false

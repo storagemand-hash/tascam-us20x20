@@ -1,78 +1,78 @@
-# Mixer für das TASCAM US-20x20
+# Mixer for the TASCAM US-20x20
 
-Mixer, Routing und Geräteeinstellungen des TASCAM US-20x20 unter Linux steuern. Die Bedienung läuft über eine Web-Oberfläche, am Rechner wie am Tablet.
+Control the mixer, routing and device settings of the TASCAM US-20x20 on Linux. It is operated through a web UI, on the computer as well as on a tablet.
 
 ## Installation
 
-Für den Betrieb wird zuerst der Ordner `deploy/` gebaut. Er enthält nur, was zum Laufen nötig ist: Dienst, Web-Oberfläche, Dienst- und Starter-Datei, udev-Regel und `install.sh`. Er steht nicht in git, sondern wird bei Bedarf neu erzeugt.
+For operation, the `deploy/` folder is built first. It contains only what is needed to run: service, web UI, service and launcher files, udev rule and `install.sh`. It is not in git but is regenerated when needed.
 
 ```sh
-tools/build_deploy.sh        # erzeugt deploy/ aus dem aktuellen Stand
+tools/build_deploy.sh        # generates deploy/ from the current state
 cd deploy
-./install.sh --system        # zeigt die einmaligen sudo-Befehle (Pakete, udev-Regel)
-./install.sh                 # installieren oder aktualisieren
+./install.sh --system        # shows the one-time sudo commands (packages, udev rule)
+./install.sh                 # install or update
 ```
 
-`install.sh` kopiert das Programm nach `~/.local/share/us20x20-mixer` und richtet den User-Dienst `us20x20d` (Port 8020, startet mit der Anmeldung) und den Starter „US-20x20 Mixer“ ein. Beim ersten Mal fragt es nach einer PIN. Der Dienst läuft danach unabhängig vom Entwicklungsordner; eine neue Fassung kommt mit `tools/build_deploy.sh` und erneutem `./install.sh`.
+`install.sh` copies the program to `~/.local/share/us20x20-mixer` and sets up the user service `us20x20d` (port 8020, starts at login) and the launcher "US-20x20 Mixer". The first time, it asks for a PIN. The service then runs independently of the development folder; a new version comes with `tools/build_deploy.sh` and running `./install.sh` again.
 
-Entfernen: `deploy/install.sh --entfernen`. Zustand, Szenen und PIN bleiben in `~/.config/us20x20`.
+Remove: `deploy/install.sh --remove`. State, scenes and PIN stay in `~/.config/us20x20`.
 
-## Benutzen
+## Usage
 
-- **Am Rechner:** Starter „US-20x20 Mixer“ oder http://localhost:8020/ öffnen.
-- **Am Tablet:** Die Seite **Gerät** zeigt unter „Tablet verbinden“ die Adresse im Heimnetz und einen QR-Code. Nach der PIN merkt sich das Tablet die Anmeldung 180 Tage lang.
-- **Seiten:**
-  - **Analog 1–10 und Digital 11–20:** Kanalzüge mit Kompressor, EQ, AUX, Pan, Fader, Solo, Mute, Phase und Name, rechts der Master mit Reverb.
-  - **Ausgänge:** Quelle je Ausgang.
-  - **Gerät:**
-    - Status, Clock, Digitalformat
-    - Startverhalten, Szenen
-    - Speichern im Gerät
-    - PIN und verbundene Geräte
+- **On the computer:** open the launcher "US-20x20 Mixer" or http://localhost:8020/.
+- **On a tablet:** the **Device** page shows the address on the home network and a QR code under "Connect tablet". After entering the PIN, the tablet stays signed in for 180 days.
+- **Pages:**
+  - **Analog 1–10 and Digital 11–20:** channel strips with compressor, EQ, AUX, pan, fader, solo, mute, polarity and name, the master with reverb on the right.
+  - **Outputs:** source per output.
+  - **Device:**
+    - Status, clock, digital format
+    - Startup behavior, scenes
+    - Save to device
+    - PIN and connected devices
 
-Gut zu wissen:
-- **Das Gerät meldet seine Mixer-Werte nicht.** Der Dienst kennt nur den Stand, den er selbst gesendet und gespeichert hat. Mit dem Startverhalten „schreiben“ bringt er beim Verbinden das Gerät auf diesen Stand.
-- **Änderungen sind sofort zu hören, gehen beim Ausschalten aber verloren.** Dauerhaft bleiben sie erst mit „Im Gerät speichern“, das vorher nachfragt.
-- **Eine externe Clock (WORD, COAXIAL, OPTICAL) schaltet erst nach einer Rückfrage.**
-- **Die PIN schützt vor versehentlichem Zugriff, nicht vor Angreifern im WLAN.** Der Dienst gehört nicht ins Internet.
-- **Nicht gleichzeitig mit dem Tascam-Panel (z. B. in einer Windows-VM) am Gerät benutzen.**
+Good to know:
+- **The device does not report its mixer values.** The service only knows the state it has sent and stored itself. With the startup behavior "Write service state to device", it brings the device to this state when connecting.
+- **Changes are audible immediately but are lost at power-off.** They only persist with "Save to device", which asks for confirmation first.
+- **An external clock (WORD, COAXIAL, OPTICAL) only switches after a confirmation prompt.**
+- **The PIN protects against accidental access, not against attackers on the Wi-Fi.** The service does not belong on the internet.
+- **Do not use the device at the same time as the Tascam panel (e.g. in a Windows VM).**
 
-Kommandos:
+Commands:
 
 ```sh
-systemctl --user status us20x20d        # läuft der Dienst?
-journalctl --user -u us20x20d -f        # Protokoll
+systemctl --user status us20x20d        # is the service running?
+journalctl --user -u us20x20d -f        # log
 systemctl --user restart us20x20d
-bin/us20x20d --set-pin                  # PIN neu setzen (Dienst danach neu starten)
-bin/us20x20d --fake --port 18020        # zum Ausprobieren ohne Gerät
-python3 -m us20x20.cli status           # Gerätestatus auf der Kommandozeile (Dienst vorher stoppen)
-python3 -m us20x20.cli meter --spitzen  # Pegel auf der Kommandozeile
+bin/us20x20d --set-pin                  # set a new PIN (restart the service afterwards)
+bin/us20x20d --fake --port 18020        # for trying things out without a device
+python3 -m us20x20.cli status           # device status on the command line (stop the service first)
+python3 -m us20x20.cli meter --peaks    # meters on the command line
 ```
 
-Der Dienst und die Kommandozeile können nicht gleichzeitig auf das Gerät zugreifen.
+The service and the command line cannot access the device at the same time.
 
-## Entwicklung
+## Development
 
 ```sh
-python3 -m unittest discover -s tests        # Tests, ohne Gerät
-python3 tools/soak_test.py --pin 1234 --port 8020 --url ws://127.0.0.1:8020/ws --minuten 30
+python3 -m unittest discover -s tests        # tests, without a device
+python3 tools/soak_test.py --pin 1234 --port 8020 --url ws://127.0.0.1:8020/ws --minutes 30
 ```
 
-`tools/probe_all.py` prüft alle Parameter am Gerät mit einem Testton über die Schleife LINE OUT 3 → LINE IN 9. Vorher die Abhörregler zudrehen.
+`tools/probe_all.py` checks all parameters at the device with a test tone through the loop LINE OUT 3 → LINE IN 9. Turn down the monitor knobs first.
 
-| Ordner | Inhalt |
+| Folder | Contents |
 |---|---|
-| `docs/USB-PROTOCOL.md` | **maßgebliche Beschreibung des USB-Protokolls** |
-| `docs/ARCHITECTURE.md` | Aufbau des Dienstes, Pfade, WebSocket-Nachrichten |
-| `us20x20/` | Dienst `us20x20d` in Python: Protokoll, USB, Zustand, WebSocket, Kommandozeile |
-| `web/` | Web-Oberfläche (HTML, CSS, JavaScript ohne Build-Schritt); `probe.html` ist eine Testseite für die Bedienelemente |
-| `contrib/` | systemd-User-Dienst, Starter, udev-Regel, `install.sh`, README für deploy |
-| `tests/` | Tests mit unittest, Testdaten aus den USB-Mitschnitten |
-| `tools/` | `build_deploy.sh`, Dauerlauf, Messungen am Gerät, `extract_captures.py` (erzeugt `tests/data/`) |
-| `deploy/` | von `tools/build_deploy.sh` erzeugt, nicht in git |
+| `docs/USB-PROTOCOL.md` | **authoritative description of the USB protocol** |
+| `docs/ARCHITECTURE.md` | Structure of the service, paths, WebSocket messages |
+| `us20x20/` | Service `us20x20d` in Python: protocol, USB, state, WebSocket, command line |
+| `web/` | Web UI (HTML, CSS, JavaScript without a build step); `probe.html` is a test page for the controls |
+| `contrib/` | systemd user service, launcher, udev rule, `install.sh`, README for deploy |
+| `tests/` | Tests with unittest, test data from the USB captures |
+| `tools/` | `build_deploy.sh`, soak test, measurements at the device, `extract_captures.py` (generates `tests/data/`) |
+| `deploy/` | generated by `tools/build_deploy.sh`, not in git |
 
-Der Entwicklungsverlauf steht in `../development/`, Belege und Analysewerkzeuge in `../background/`.
+The development history is in `../development/`, evidence and analysis tools in `../background/`.
 
-## Ausblick Phase 3
+## Outlook: phase 3
 
-Ein zweites Backend `backend_alsa.py` könnte die Regler über die ALSA-Steuerelemente eines Kernel-Treibers ansprechen, sobald es den gibt. Web-Oberfläche und WebSocket-Protokoll bleiben dabei unverändert.
+A second backend `backend_alsa.py` could drive the controls through the ALSA controls of a kernel driver, once one exists. The web UI and the WebSocket protocol stay unchanged.

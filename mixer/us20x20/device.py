@@ -1,9 +1,9 @@
-"""Gerät für den Dienst: echt über USB oder als Schein-Gerät ohne Hardware.
+"""Device for the service: real via USB, or as a fake device without hardware.
 
-Beide bieten dieselbe Schnittstelle:
+Both offer the same interface:
   start(), stop(), send(data, allow), connected, status (dict), levels (poller.Levels), mode
-Das echte Gerät liest Meter und Status in einem eigenen Thread (poller.Poller) und baut die
-Verbindung selbst wieder auf, wenn das Gerät abgezogen oder neu eingeschaltet wurde.
+The real device reads meters and status in its own thread (poller.Poller) and reconnects
+by itself when the device was unplugged or switched off and on again.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from .transport import DeviceGone, UsbTransport, check
 class RealDevice:
     def __init__(self, retry: float = 2.0, on_connect=None, on_disconnect=None):
         self.retry = retry
-        self.on_connect = on_connect          # werden im Geräte-Thread aufgerufen
+        self.on_connect = on_connect          # called in the device thread
         self.on_disconnect = on_disconnect
         self.t: UsbTransport | None = None
         self.poller: Poller | None = None
@@ -32,7 +32,7 @@ class RealDevice:
         self.gr_channels: list[int] = []
 
     def set_gr_channels(self, chans):
-        """Kanäle, deren Kompressor-Reduktion abgefragt wird (die mit eingeschaltetem Kompressor)."""
+        """Channels whose compressor gain reduction is queried (those with the compressor switched on)."""
         self.gr_channels = list(chans)
         if self.poller:
             self.poller.gr_channels = self.gr_channels
@@ -67,13 +67,13 @@ class RealDevice:
                 self.connected = True
                 if self.on_connect:
                     self.on_connect()
-                self.poller.run()                    # bis zum Fehler oder stop()
+                self.poller.run()                    # until an error or stop()
                 if self.poller.error:
                     raise self.poller.error
             except DeviceGone:
                 pass
-            except Exception as e:                   # USB-Fehler aller Art: neu verbinden
-                print(f"Gerät: {e!r}")
+            except Exception as e:                   # USB errors of any kind: reconnect
+                print(f"Device: {e!r}")
             if self.connected:
                 self.connected = False
                 if self.on_disconnect:
@@ -85,16 +85,16 @@ class RealDevice:
 
     def send(self, data: bytes, allow=frozenset()):
         if not self.connected or self.t is None:
-            raise DeviceGone("nicht verbunden")
+            raise DeviceGone("not connected")
         self.t.send(data, allow)
 
 
 class FakeDevice:
-    """Schein-Gerät: prüft und merkt sich alles Gesendete, erfindet Meterwerte."""
+    """Fake device: checks and records everything sent, makes up meter values."""
 
     def __init__(self, mode: int = 1, on_connect=None, on_disconnect=None):
         self.connected = False
-        self.status = {0xC1: mode, 0x18: 48000, 0x1A: 1, 0x1B: 1, 0x32: 200, 0x33: 53, 0x34: "US-20x20 (Schein)"}
+        self.status = {0xC1: mode, 0x18: 48000, 0x1A: 1, 0x1B: 1, 0x32: 200, 0x33: 53, 0x34: "US-20x20 (fake)"}
         self.levels = Levels()
         self.sent: list[bytes] = []
         self.gr_channels: list[int] = []
@@ -136,11 +136,11 @@ class FakeDevice:
 
     def send(self, data: bytes, allow=frozenset()):
         if not self.connected:
-            raise DeviceGone("nicht verbunden")
+            raise DeviceGone("not connected")
         check(data, allow)
         self.sent.append(bytes(data))
 
-    # Für Tests
+    # For tests
     def set_mode(self, mode: int):
         self.status[0xC1] = mode
 

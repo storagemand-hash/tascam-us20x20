@@ -1,4 +1,4 @@
-// Einfache Dialoge auf der Bühne: Rückfrage und Texteingabe. Beide liefern ein Promise.
+// Simple dialogs on the stage: confirmation and text input. Both return a Promise.
 import { el } from './controls.js';
 
 function show(card, focus) {
@@ -9,7 +9,7 @@ function show(card, focus) {
   return ov;
 }
 
-export function confirmDialog({ title, text, yes = 'OK', no = 'Abbrechen', danger = false }) {
+export function confirmDialog({ title, text, yes = 'OK', no = 'Cancel', danger = false }) {
   return new Promise((resolve) => {
     const card = el('div', 'dialog-card', { role: 'alertdialog', 'aria-modal': 'true', 'aria-label': title });
     const btns = el('div', 'dialog-btns');
@@ -26,7 +26,7 @@ export function confirmDialog({ title, text, yes = 'OK', no = 'Abbrechen', dange
   });
 }
 
-// fields: [{name, label, type, value, pattern, hint}] → Objekt mit den Eingaben oder null
+// fields: [{name, label, type, value, pattern, hint}] → object with the inputs, or null
 export function formDialog({ title, text, fields, yes = 'OK', check }) {
   return new Promise((resolve) => {
     const form = el('form', 'dialog-card', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title, autocomplete: 'off' });
@@ -43,7 +43,7 @@ export function formDialog({ title, text, fields, yes = 'OK', check }) {
     }
     const msg = el('p', 'dialog-msg', { 'aria-live': 'polite' });
     const btns = el('div', 'dialog-btns');
-    const bNo = el('button', '', { type: 'button', text: 'Abbrechen' });
+    const bNo = el('button', '', { type: 'button', text: 'Cancel' });
     const bYes = el('button', '', { type: 'submit', text: yes });
     btns.append(bNo, bYes);
     form.append(msg, btns);

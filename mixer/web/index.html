@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
@@ -15,19 +15,19 @@
   <div id="stage">
     <header class="topbar">
       <div class="brand"><span class="brand-name">US-20x20</span><span class="brand-sub">Mixer</span></div>
-      <nav class="tabs" aria-label="Seiten">
+      <nav class="tabs" aria-label="Pages">
         <a href="#analog" data-page="analog">Analog 1–10</a>
         <a href="#digital" data-page="digital">Digital 11–20</a>
-        <a href="#ausgaenge" data-page="ausgaenge">Ausgänge</a>
-        <a href="#geraet" data-page="geraet">Gerät</a>
+        <a href="#outputs" data-page="outputs">Outputs</a>
+        <a href="#device" data-page="device">Device</a>
       </nav>
       <div class="chips" aria-live="polite">
-        <span class="chip chip-warn" id="chip-unsaved" hidden>Nicht im Gerät gespeichert</span>
+        <span class="chip chip-warn" id="chip-unsaved" hidden>Not saved to device</span>
         <span class="chip" id="chip-mode">–</span>
         <span class="chip mono" id="chip-rate">–</span>
         <span class="chip" id="chip-clock"><span class="dot"></span><span class="txt">–</span></span>
         <span class="chip chip-dim" id="chip-fw">–</span>
-        <span class="chip" id="chip-conn"><span class="dot"></span><span class="txt">getrennt</span></span>
+        <span class="chip" id="chip-conn"><span class="dot"></span><span class="txt">disconnected</span></span>
       </div>
     </header>
 
@@ -40,26 +40,26 @@
         <div class="strips" data-first="11"></div>
         <aside class="master-slot"></aside>
       </section>
-      <section class="page" id="page-ausgaenge" data-page="ausgaenge" aria-label="Ausgänge" hidden>
+      <section class="page" id="page-outputs" data-page="outputs" aria-label="Outputs" hidden>
         
       </section>
-      <section class="page" id="page-geraet" data-page="geraet" aria-label="Gerät" hidden>
+      <section class="page" id="page-device" data-page="device" aria-label="Device" hidden>
         
       </section>
-      <div id="offline-veil" aria-hidden="true"><span id="offline-text">Keine Verbindung zum Dienst</span></div>
+      <div id="offline-veil" aria-hidden="true"><span id="offline-text">No connection to the service</span></div>
     </main>
 
     <div id="login" class="overlay" hidden>
       <form class="login-card" id="login-form" autocomplete="off">
         <h1>US-20x20 Mixer</h1>
-        <p id="login-msg">PIN eingeben</p>
+        <p id="login-msg">Enter PIN</p>
         <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12"
                aria-label="PIN" autocomplete="off">
         <div class="keypad" id="keypad">
           <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
           <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
           <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
-          <button type="button" data-k="del" aria-label="Löschen">⌫</button><button type="button" data-k="0">0</button>
+          <button type="button" data-k="del" aria-label="Delete">⌫</button><button type="button" data-k="0">0</button>
           <button type="submit" class="ok">OK</button>
         </div>
       </form>

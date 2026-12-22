@@ -1,10 +1,10 @@
-"""USB-Zugriff auf das US-20x20 über pyusb (libusb).
+"""USB access to the US-20x20 via pyusb (libusb).
 
-Die Mixer-Kommandos gehen als Vendor-Requests an das Gerät (Endpoint 0). Ein Interface wird
-nicht belegt, snd-usb-audio kann also geladen bleiben.
+The mixer commands go to the device as vendor requests (endpoint 0). No interface is
+claimed, so snd-usb-audio can stay loaded.
 
-Schutz: send() lässt nur Nachrichten durch, die sich vollständig in dokumentierte Kommandos
-zerlegen lassen. „Save into the unit“ und externe Clock brauchen eine ausdrückliche Freigabe.
+Protection: send() only lets through messages that can be split completely into documented
+commands. "Save into the unit" and an external clock need an explicit permission.
 """
 from __future__ import annotations
 
@@ -16,11 +16,11 @@ TIMEOUT_MS = 500
 
 
 class DeviceGone(Exception):
-    """Gerät nicht gefunden oder während des Zugriffs abgezogen."""
+    """Device not found or unplugged during access."""
 
 
 class Refused(Exception):
-    """Nachricht nicht dokumentiert oder nicht freigegeben."""
+    """Message not documented or not permitted."""
 
 
 ALLOW_SAVE = "save"
@@ -28,20 +28,20 @@ ALLOW_EXTERNAL_CLOCK = "external_clock"
 
 
 def check(data: bytes, allow: frozenset | set = frozenset()) -> list:
-    """Prüft eine zu sendende Nachricht. Gibt die Kommandos zurück oder wirft Refused."""
+    """Check a message to be sent. Returns the commands or raises Refused."""
     try:
         cmds = P.parse_commands(data)
     except (P.ParseError, P.Truncated, ValueError) as e:
-        raise Refused(f"nicht dokumentiert: {data.hex()} ({e})") from None
+        raise Refused(f"not documented: {data.hex()} ({e})") from None
     if P.encode_commands(cmds) != data:
-        raise Refused(f"nicht eindeutig: {data.hex()}")
+        raise Refused(f"ambiguous: {data.hex()}")
     for c in cmds:
         if isinstance(c, P.Save) and ALLOW_SAVE not in allow:
-            raise Refused("Save into the unit nur mit Freigabe")
+            raise Refused("Save into the unit only with permission")
         if isinstance(c, P.Global) and c.tag == 0x19 and c.val != 1 and ALLOW_EXTERNAL_CLOCK not in allow:
-            raise Refused("externe Clock nur mit Freigabe")
+            raise Refused("external clock only with permission")
     if len(data) > P.REPLY_LEN:
-        raise Refused(f"Nachricht länger als {P.REPLY_LEN} Bytes")
+        raise Refused(f"message longer than {P.REPLY_LEN} bytes")
     return cmds
 
 
@@ -55,7 +55,7 @@ class UsbTransport:
         import usb.core
         dev = usb.core.find(idVendor=P.VENDOR_ID, idProduct=P.PRODUCT_ID)
         if dev is None:
-            raise DeviceGone("US-20x20 nicht gefunden (lsusb -d 0644:8053)")
+            raise DeviceGone("US-20x20 not found (lsusb -d 0644:8053)")
         self.dev = dev
         return self
 
@@ -74,7 +74,7 @@ class UsbTransport:
     def _ctrl(self, *args):
         import usb.core
         if self.dev is None:
-            raise DeviceGone("nicht geöffnet")
+            raise DeviceGone("not open")
         try:
             return self.dev.ctrl_transfer(*args, timeout=self.timeout)
         except usb.core.USBError as e:
@@ -93,7 +93,7 @@ class UsbTransport:
             return bytes(self._ctrl(P.REQTYPE_IN, P.REQ_GET, 0, 0, P.REPLY_LEN))
 
     def query(self, data: bytes, allow=frozenset()) -> bytes:
-        """Senden und direkt die Antwort holen, ohne dass ein anderer Thread dazwischenkommt."""
+        """Send and fetch the reply right away, without another thread getting in between."""
         check(data, allow)
         with self.lock:
             self._ctrl(P.REQTYPE_OUT, P.REQ_SET, 0, 0, data)

@@ -1,35 +1,35 @@
-"""us20x20d: Dienst für die Web-Oberfläche.
+"""us20x20d: service for the web UI.
 
   python3 -m us20x20.server [--fake] [--port 8020] [--host 0.0.0.0]
   python3 -m us20x20.server --set-pin
 
-HTTP liefert die Dateien aus web/, /ws ist die WebSocket-Verbindung. Nachrichten sind JSON:
+HTTP serves the files from web/, /ws is the WebSocket connection. Messages are JSON:
 
-Client → Dienst
-  {"t":"hello","pin":"1234"} oder {"t":"hello","token":"…"}     zuerst, innerhalb von 10 s
-  {"t":"set","p":"ch.9.fader","v":-10}                          "single":true bewegt einen Fader ohne seine Gruppe
+Client → service
+  {"t":"hello","pin":"1234"} or {"t":"hello","token":"…"}      first, within 10 s
+  {"t":"set","p":"ch.9.fader","v":-10}                          "single":true moves a fader without its group
   {"t":"save","confirm":true}                                         Save into the unit
-  {"t":"write_all"}                                              App-Stand komplett ins Gerät
+  {"t":"write_all"}                                              complete app state to the device
   {"t":"scene.list"} | {"t":"scene.save","name":…} | {"t":"scene.load","name":…} | {"t":"scene.delete","name":…}
-  {"t":"ping","id":…,"rtt":ms}                                    Antwort pong; rtt = zuletzt gemessene Laufzeit
-  {"t":"config","start":"write"|"keep"}             Startverhalten
-  {"t":"pin.change","old":"1234","new":"5678"}                   macht alle gespeicherten Anmeldungen ungültig
-  set auf device.clock (extern) oder device.optical_high braucht zusätzlich "confirm":true
+  {"t":"ping","id":…,"rtt":ms}                                    reply pong; rtt = last measured round trip
+  {"t":"config","start":"write"|"keep"}             startup behavior
+  {"t":"pin.change","old":"1234","new":"5678"}                   invalidates all stored logins
+  set on device.clock (external) or device.optical_high additionally needs "confirm":true
 
-Dienst → Client
+Service → client
   {"t":"welcome","token":…,"snapshot":{…},"device":{…},"scenes":[…]}
-  {"t":"changed","c":[["ch.9.fader",-10], …]}                  an alle
-  {"t":"device", …}                                              Verbindung, Betriebsart, Clock, ungespeichert
-  {"t":"meter","ch":[20 Rohwerte],"m":[L,R],"gr":{"9":Rohwert}}   etwa 20-mal pro Sekunde, nur das neueste;
-                                                                 gr nur für Kanäle mit eingeschaltetem Kompressor
+  {"t":"changed","c":[["ch.9.fader",-10], …]}                  to all
+  {"t":"device", …}                                              connection, mode, clock, unsaved
+  {"t":"meter","ch":[20 raw values],"m":[L,R],"gr":{"9":raw}}   about 20 times per second, latest only;
+                                                                 gr only for channels with the compressor on
   {"t":"scenes","list":[…]}
-  {"t":"snapshot","snapshot":{…}}                                nach dem Laden einer Szene, an alle
-  {"t":"clients","list":[{"id","ip","agent","since","rtt"}]}           verbundene Geräte, an alle
-  {"t":"config","start":…,"addresses":[url…]}                   an alle; QR-Code je Adresse unter /qr/<i>.svg
-  {"t":"pin.changed","token":…}                                  neues Token für den Client, der geändert hat
+  {"t":"snapshot","snapshot":{…}}                                after loading a scene, to all
+  {"t":"clients","list":[{"id","ip","agent","since","rtt"}]}           connected devices, to all
+  {"t":"config","start":…,"addresses":[url…]}                   to all; QR code per address at /qr/<i>.svg
+  {"t":"pin.changed","token":…}                                  new token for the client that made the change
   {"t":"error","code":…,"msg":…}
 
-Die PIN schützt nur vor versehentlichem Zugriff im Heimnetz. Den Dienst nicht ins Internet stellen.
+The PIN only protects against accidental access in the home network. Do not expose the service to the internet.
 """
 from __future__ import annotations
 
@@ -66,9 +66,9 @@ MAX_FAILS, LOCK_SECONDS = 5, 60
 TOKEN_DAYS = 180
 
 
-# --- Hilfen ------------------------------------------------------------------------------------
+# --- Helpers -----------------------------------------------------------------------------------
 def flat(obj, prefix=""):
-    """Verschachtelten JSON-Stand in Pfad → Wert zerlegen."""
+    """Split a nested JSON state into path → value."""
     out = {}
     for k, v in obj.items():
         p = f"{prefix}.{k}" if prefix else str(k)
@@ -80,7 +80,7 @@ def flat(obj, prefix=""):
 
 
 def block_key(msg: bytes):
-    """Schlüssel zum Zusammenfassen: spätere Nachricht für denselben Block ersetzt die frühere."""
+    """Key for coalescing: a later message for the same block replaces the earlier one."""
     key = []
     for c in P.parse_commands(msg):
         name = type(c).__name__
@@ -102,27 +102,27 @@ def block_key(msg: bytes):
 
 
 def quiet_ws_logger(log):
-    """Logger für websockets: abgebrochene Verbindungsaufbauten (Browser schließt früh, Netzwerk-Scanner)
-    nur als eine Zeile statt mit Traceback; alles andere unverändert."""
+    """Logger for websockets: aborted handshakes (browser closes early, network scanners)
+    as a single line instead of a traceback; everything else unchanged."""
     lg = logging.getLogger("us20x20d.websockets")
 
-    class Kurz(logging.Filter):
+    class ShortFilter(logging.Filter):
         def filter(self, rec):
             if rec.getMessage().startswith("opening handshake failed"):
                 exc = rec.exc_info[1] if rec.exc_info else None
-                log(f"Verbindungsaufbau abgebrochen: {exc}" if exc else "Verbindungsaufbau abgebrochen")
+                log(f"handshake aborted: {exc}" if exc else "handshake aborted")
                 return False
             return True
 
-    if not any(isinstance(f, Kurz) for f in lg.filters):
-        lg.addFilter(Kurz())
+    if not any(isinstance(f, ShortFilter) for f in lg.filters):
+        lg.addFilter(ShortFilter())
     return lg
 
 
 def describe_agent(ua: str) -> str:
-    """Kurze Beschreibung des Browsers für die Liste der verbundenen Geräte."""
+    """Short description of the browser for the list of connected devices."""
     if not ua:
-        return "unbekannt"
+        return "unknown"
     os_ = next((n for k, n in (("iPad", "iPad"), ("iPhone", "iPhone"), ("Android", "Android"), ("Windows", "Windows"),
                                 ("Macintosh", "Mac"), ("Linux", "Linux")) if k in ua), "")
     br = next((n for k, n in (("Firefox/", "Firefox"), ("Edg/", "Edge"), ("Chrome/", "Chrome"), ("Safari/", "Safari"))
@@ -131,7 +131,7 @@ def describe_agent(ua: str) -> str:
 
 
 class Tokens:
-    """Anmelde-Tokens, als Hash in tokens.json. Eine neue PIN macht alte Tokens ungültig."""
+    """Login tokens, stored as hashes in tokens.json. A new PIN invalidates old tokens."""
 
     def __init__(self, store: Store):
         self.path = store.dir / "tokens.json"
@@ -170,7 +170,7 @@ class Client:
         except AttributeError:
             pass
         self.agent = describe_agent(ua)
-        self.rtt = None                            # Laufzeit hin und zurück in ms, vom Browser gemessen
+        self.rtt = None                            # round-trip time in ms, measured by the browser
         self.queue: asyncio.Queue = asyncio.Queue()
         self.meter = None
         self.wake = asyncio.Event()
@@ -180,7 +180,7 @@ class Client:
         self.wake.set()
 
     def push_meter(self, text):
-        self.meter = text            # nur das neueste zählt
+        self.meter = text            # only the latest counts
         self.wake.set()
 
     async def writer(self):
@@ -194,7 +194,7 @@ class Client:
                 await self.ws.send(m)
 
 
-# --- Dienst ------------------------------------------------------------------------------------
+# --- Service -----------------------------------------------------------------------------------
 class Hub:
     def __init__(self, store: Store, device_factory, log=print):
         self.store = store
@@ -213,7 +213,7 @@ class Hub:
         self.device = device_factory(on_connect=self._dev_connect_cb, on_disconnect=self._dev_disconnect_cb)
         self.tasks: list[asyncio.Task] = []
 
-    # Geräte-Ereignisse kommen aus einem Thread
+    # device events come from a thread
     def _dev_connect_cb(self):
         self.loop.call_soon_threadsafe(lambda: asyncio.ensure_future(self.on_device_connect()))
 
@@ -221,17 +221,17 @@ class Hub:
         self.loop.call_soon_threadsafe(self.on_device_disconnect)
 
     def on_device_disconnect(self):
-        self.log("Gerät getrennt, warte auf Wiederverbindung")
+        self.log("device disconnected, waiting for reconnect")
         self.broadcast_device()
 
     async def on_device_connect(self):
-        # Der erste Status kommt kurz nach dem Öffnen; ohne Betriebsart wäre „schreiben“ ggf. falsch.
+        # The first status arrives shortly after opening; without the mode, "write" could be wrong.
         for _ in range(40):
             if self.device.mode is not None or not self.device.connected:
                 break
             await asyncio.sleep(0.05)
         self.last_mode = self.device.mode
-        self.log(f"Gerät verbunden, Betriebsart {P.MODES.get(self.last_mode, self.last_mode)}")
+        self.log(f"device connected, mode {P.MODES.get(self.last_mode, self.last_mode)}")
         if self.cfg.get("start") == START_WRITE:
             await self.write_all()
         self.broadcast_device()
@@ -251,11 +251,11 @@ class Hub:
         await asyncio.to_thread(self.device.stop)
         self.store.flush()
 
-    # Senden ans Gerät ----------------------------------------------------------------------
+    # Sending to the device -----------------------------------------------------------------
     def queue_msgs(self, msgs):
         for m in msgs:
             k = block_key(m)
-            self.pending.pop(k, None)            # ans Ende rücken, neuester Wert gilt
+            self.pending.pop(k, None)            # move to the end, latest value wins
             self.pending[k] = m
         if msgs:
             self.pending_event.set()
@@ -266,21 +266,21 @@ class Hub:
         msgs = list(self.pending.values())
         self.pending.clear()
         if not self.device.connected:
-            return                               # bleibt im App-Stand, kommt beim Schreiben wieder
+            return                               # stays in the app state, is sent again on write
         for m in pack(msgs):
             try:
                 await asyncio.to_thread(self.device.send, m)
             except DeviceGone:
                 return
             except Refused as e:
-                self.log(f"abgelehnt: {e}")
+                self.log(f"refused: {e}")
 
     async def sender(self):
         while True:
             await self.pending_event.wait()
             self.pending_event.clear()
             await self.flush_pending()
-            await asyncio.sleep(0.01)            # bündelt schnelle Fader-Bewegungen
+            await asyncio.sleep(0.01)            # bundles fast fader moves
 
     async def write_all(self):
         mode = self.device.mode or 1
@@ -288,7 +288,7 @@ class Hub:
         self.queue_msgs(self.state.full_dump(mode))
         await self.flush_pending()
 
-    # Regelmäßige Aufgaben ------------------------------------------------------------------
+    # Periodic tasks -----------------------------------------------------------------------
     async def meter_task(self):
         while True:
             await asyncio.sleep(METER_INTERVAL)
@@ -308,7 +308,7 @@ class Hub:
                 continue
             mode = self.device.mode
             if mode != self.last_mode and self.last_mode is not None and mode is not None:
-                self.log(f"Betriebsart gewechselt: {P.MODES.get(mode, mode)}")
+                self.log(f"mode changed: {P.MODES.get(mode, mode)}")
                 key = ROUTE_KEY.get(mode)
                 msgs = [self.state.route_msg(key, o) for o in range(1, 21)] if key else []
                 msgs += self.state.mute_msgs(mode, force=True)
@@ -344,7 +344,7 @@ class Hub:
     def broadcast_device(self):
         self.broadcast({"t": "device", **self.device_info()})
 
-    # Nachrichten der Clients ---------------------------------------------------------------
+    # Messages from clients -----------------------------------------------------------------
     def _scope(self, path: str):
         parts = path.split(".")
         if parts[0] == "link" or path.endswith(".comp.link"):
@@ -371,12 +371,12 @@ class Hub:
         if t == "set":
             path, value = msg.get("p"), msg.get("v")
             if not isinstance(path, str):
-                return client.push({"t": "error", "code": "set", "msg": "Pfad fehlt"})
+                return client.push({"t": "error", "code": "set", "msg": "path missing"})
             external = (path == "device.clock" and value != "INTERNAL") or \
                 (path == "device.optical_high" and self.state.data["device"]["clock"] == "OPTICAL")
             if external and msg.get("confirm") is not True:
                 return client.push({"t": "error", "code": "clock", "p": path, "v": self._snap([path]).get(path),
-                                    "msg": "Externe Clock braucht confirm:true"})
+                                    "msg": "external clock needs confirm:true"})
             scopes = self._scope(path)
             before, was_unsaved = self._snap(scopes), self.state.unsaved
             try:
@@ -405,22 +405,22 @@ class Hub:
             if changes:
                 self.broadcast({"t": "changed", "c": changes})
             if path in after and after[path] != value:
-                # z. B. Gruppe stößt oben an: der Sender soll den echten Wert sehen, auch während er zieht
+                # e.g. the group hits the top: the sender should see the real value, even while dragging
                 client.push({"t": "changed", "c": [[path, after[path]]], "force": True})
             self.store.save_state_later(self.state)
             if self.state.unsaved != was_unsaved:
                 self.broadcast_device()
         elif t == "save":
             if msg.get("confirm") is not True:
-                return client.push({"t": "error", "code": "save", "msg": "Speichern braucht confirm:true"})
+                return client.push({"t": "error", "code": "save", "msg": "save needs confirm:true"})
             await self.flush_pending()
             try:
                 await asyncio.to_thread(self.device.send, P.save_into_unit(), {ALLOW_SAVE})
             except DeviceGone:
-                return client.push({"t": "error", "code": "device", "msg": "Gerät nicht verbunden"})
+                return client.push({"t": "error", "code": "device", "msg": "device not connected"})
             self.state.unsaved = False
             self.store.save_state(self.state)
-            self.log("Im Gerät gespeichert")
+            self.log("saved to device")
             self.broadcast_device()
         elif t == "write_all":
             await self.write_all()
@@ -434,7 +434,7 @@ class Hub:
         elif t == "config":
             start = msg.get("start")
             if start not in (START_WRITE, START_KEEP):
-                return client.push({"t": "error", "code": "config", "msg": "start: schreiben oder unveraendert"})
+                return client.push({"t": "error", "code": "config", "msg": "start: write or keep"})
             self.cfg = self.store.load_config()
             self.cfg["start"] = start
             self.store.save_config(self.cfg)
@@ -444,13 +444,13 @@ class Hub:
             ok = await asyncio.to_thread(check_pin, str(msg.get("old", "")), cfg.get("pin_hash"))
             if not ok:
                 self.fail(client.ip)
-                return client.push({"t": "error", "code": "pin", "msg": "Bisherige PIN falsch"})
+                return client.push({"t": "error", "code": "pin", "msg": "current PIN is wrong"})
             try:
                 self.store.set_pin(str(msg.get("new", "")))
             except ValueError as e:
                 return client.push({"t": "error", "code": "pin", "msg": str(e)})
             self.cfg = self.store.load_config()
-            self.log("PIN geändert, alle gespeicherten Anmeldungen sind ungültig")
+            self.log("PIN changed, all stored logins are invalid")
             client.push({"t": "pin.changed", "token": self.tokens.issue()})
         elif t == "scene.list":
             client.push({"t": "scenes", "list": self.store.list_scenes()})
@@ -471,12 +471,12 @@ class Hub:
                     self.broadcast({"t": "snapshot", "snapshot": st.to_json()})
                     self.broadcast_device()
             except (ValueError, FileNotFoundError, OSError) as e:
-                return client.push({"t": "error", "code": "scene", "msg": str(e) or "nicht gefunden"})
+                return client.push({"t": "error", "code": "scene", "msg": str(e) or "not found"})
             self.broadcast({"t": "scenes", "list": self.store.list_scenes()})
         else:
-            client.push({"t": "error", "code": "unknown", "msg": f"unbekannte Nachricht {t!r}"})
+            client.push({"t": "error", "code": "unknown", "msg": f"unknown message {t!r}"})
 
-    # Anmeldung -----------------------------------------------------------------------------
+    # Login ---------------------------------------------------------------------------------
     def locked(self, ip) -> float:
         n, until = self.fails.get(ip, [0, 0])
         return max(0.0, until - time.monotonic())
@@ -488,7 +488,7 @@ class Hub:
             rec[0], rec[1] = 0, time.monotonic() + LOCK_SECONDS
 
     async def authenticate(self, ws) -> str | None:
-        """Gibt ein Token zurück (neu bei PIN, leer bei gültigem Token) oder None."""
+        """Returns a token (new for a PIN, empty for a valid token) or None."""
         ip = ws.remote_address[0] if ws.remote_address else "?"
         try:
             raw = await asyncio.wait_for(ws.recv(), HELLO_TIMEOUT)
@@ -496,11 +496,11 @@ class Hub:
         except (asyncio.TimeoutError, ValueError, ConnectionClosed):
             return None
         if not isinstance(msg, dict) or msg.get("t") != "hello":
-            await ws.send(json.dumps({"t": "error", "code": "hello", "msg": "zuerst hello senden"}))
+            await ws.send(json.dumps({"t": "error", "code": "hello", "msg": "send hello first"}))
             return None
         wait = self.locked(ip)
         if wait:
-            await ws.send(json.dumps({"t": "error", "code": "locked", "msg": f"gesperrt, noch {wait:.0f} s",
+            await ws.send(json.dumps({"t": "error", "code": "locked", "msg": f"locked, {wait:.0f} s remaining",
                                       "seconds": round(wait)}))
             return None
         if "token" in msg and self.tokens.valid(msg["token"]):
@@ -512,13 +512,13 @@ class Hub:
         if "pin" in msg:
             self.fail(ip)
         await ws.send(json.dumps({"t": "error", "code": "auth",
-                                  "msg": "PIN falsch" if "pin" in msg else "Anmeldung abgelaufen, PIN eingeben"}))
+                                  "msg": "wrong PIN" if "pin" in msg else "login expired, enter PIN"}))
         return None
 
     async def connection(self, ws: ServerConnection):
         token = await self.authenticate(ws)
         if token is None:
-            await ws.close(4001, "Anmeldung fehlgeschlagen")
+            await ws.close(4001, "login failed")
             return
         client = Client(ws)
         client.push({"t": "welcome", "token": token or None, "snapshot": self.state.to_json(),
@@ -534,7 +534,7 @@ class Hub:
                     if not isinstance(msg, dict):
                         raise ValueError
                 except ValueError:
-                    client.push({"t": "error", "code": "json", "msg": "kein gültiges JSON-Objekt"})
+                    client.push({"t": "error", "code": "json", "msg": "not a valid JSON object"})
                     continue
                 await self.handle(client, msg)
         except ConnectionClosed:
@@ -550,7 +550,7 @@ SKIP_IFACES = ("lo", "virbr", "docker", "br-", "veth", "tun", "tap", "vnet")
 
 
 def lan_urls(host: str, port: int) -> list[str]:
-    """Adressen, unter denen Tablet und andere Geräte im Heimnetz den Dienst erreichen."""
+    """Addresses at which a tablet and other devices in the home network reach the service."""
     if host not in ("0.0.0.0", "", "::"):
         return [f"http://{host}:{port}/"]
     try:
@@ -567,7 +567,7 @@ def lan_urls(host: str, port: int) -> list[str]:
 
 
 def qr_svg(text: str) -> bytes | None:
-    """QR-Code als SVG über das Programm qrencode; None, wenn es fehlt."""
+    """QR code as SVG via the qrencode program; None if it is missing."""
     exe = shutil.which("qrencode")
     if not exe:
         return None
@@ -589,7 +589,7 @@ def static_response(path: str, web_dir: pathlib.Path) -> Response:
     inside = web_dir.resolve() in target.parents
     if not inside or not target.is_file():
         headers["Content-Type"] = "text/plain; charset=utf-8"
-        return Response(404, "Not Found", headers, "nicht gefunden\n".encode())
+        return Response(404, "Not Found", headers, "not found\n".encode())
     ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
     if ctype.startswith("text/") or ctype in ("application/javascript", "application/json"):
         ctype += "; charset=utf-8"
@@ -617,7 +617,7 @@ async def run(args, store: Store, ready=None, stop_event: asyncio.Event | None =
         return static_response(request.path, web_dir)
 
     def qr_response(idx):
-        # nur für die eigenen Adressen, damit niemand beliebige Texte durch qrencode schickt
+        # only for our own addresses, so nobody can send arbitrary text through qrencode
         i = int(idx) if idx.isdigit() else -1
         if 0 <= i < len(hub.addresses):
             if i not in hub.qr_cache:
@@ -630,14 +630,14 @@ async def run(args, store: Store, ready=None, stop_event: asyncio.Event | None =
                 h["Cache-Control"] = "no-cache"
                 h["X-Content-Type-Options"] = "nosniff"
                 return Response(200, "OK", h, body)
-        return static_response("/__nicht_da__", web_dir)
+        return static_response("/__missing__", web_dir)
 
     hub.start()
     async with serve(hub.connection, args.host, args.port, process_request=process_request,
                      max_size=64 * 1024, compression=None, logger=quiet_ws_logger(hub.log)) as server:
         port = server.sockets[0].getsockname()[1]
         hub.addresses = lan_urls(args.host, port)
-        hub.log(f"us20x20d läuft auf http://{args.host}:{port}/  ({'Schein-Gerät' if args.fake else 'USB'})")
+        hub.log(f"us20x20d running on http://{args.host}:{port}/  ({'fake device' if args.fake else 'USB'})")
         if ready:
             ready(hub, port)
         try:
@@ -647,29 +647,29 @@ async def run(args, store: Store, ready=None, stop_event: asyncio.Event | None =
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="us20x20d", description="Dienst für die US-20x20-Web-Oberfläche")
-    ap.add_argument("--fake", action="store_true", help="Schein-Gerät statt USB")
-    ap.add_argument("--fake-mode", type=int, default=1, choices=[1, 2, 3], help="Betriebsart des Schein-Geräts")
-    ap.add_argument("--host", help="Adresse (Vorgabe aus config.json: 0.0.0.0)")
-    ap.add_argument("--port", type=int, help="Port (Vorgabe aus config.json: 8020)")
-    ap.add_argument("--config", help="Ordner für Zustand und Einstellungen (Vorgabe ~/.config/us20x20)")
-    ap.add_argument("--web", help="Ordner der Web-Oberfläche")
-    ap.add_argument("--set-pin", action="store_true", help="PIN setzen und beenden")
+    ap = argparse.ArgumentParser(prog="us20x20d", description="Service for the US-20x20 web UI")
+    ap.add_argument("--fake", action="store_true", help="fake device instead of USB")
+    ap.add_argument("--fake-mode", type=int, default=1, choices=[1, 2, 3], help="mode of the fake device")
+    ap.add_argument("--host", help="address (default from config.json: 0.0.0.0)")
+    ap.add_argument("--port", type=int, help="port (default from config.json: 8020)")
+    ap.add_argument("--config", help="folder for state and settings (default ~/.config/us20x20)")
+    ap.add_argument("--web", help="folder of the web UI")
+    ap.add_argument("--set-pin", action="store_true", help="set the PIN and exit")
     args = ap.parse_args(argv)
     store = Store(pathlib.Path(args.config) if args.config else None)
     if args.set_pin:
-        p1 = getpass.getpass("Neue PIN (4–12 Ziffern): ")
-        if p1 != getpass.getpass("PIN wiederholen: "):
-            sys.exit("Die beiden Eingaben stimmen nicht überein")
+        p1 = getpass.getpass("New PIN (4–12 digits): ")
+        if p1 != getpass.getpass("Repeat PIN: "):
+            sys.exit("The two entries do not match")
         try:
             store.set_pin(p1)
         except ValueError as e:
             sys.exit(str(e))
-        print(f"PIN gespeichert in {store.dir / 'config.json'}")
+        print(f"PIN saved in {store.dir / 'config.json'}")
         return
     cfg = store.load_config()
     if not cfg.get("pin_hash"):
-        sys.exit("Keine PIN gesetzt. Zuerst: python3 -m us20x20.server --set-pin")
+        sys.exit("No PIN set. First run: python3 -m us20x20.server --set-pin")
     args.host = args.host or cfg.get("host", "0.0.0.0")
     args.port = args.port if args.port is not None else cfg.get("port", 8020)
     try:

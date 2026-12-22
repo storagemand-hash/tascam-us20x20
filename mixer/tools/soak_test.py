@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Dauerlauf gegen einen laufenden us20x20d: mehrere Clients, Fader-Bewegungen, Meterrate, CPU und Speicher.
+"""Soak test against a running us20x20d: several clients, fader moves, meter rate, CPU and memory.
 
-Beispiel: python3 tools/soak_test.py --pin 4711 --minuten 30 --clients 2 --pfad ch.20.fader
+Example: python3 tools/soak_test.py --pin 4711 --minutes 30 --clients 2 --path ch.20.fader
 
-Bewegt nur den angegebenen Pfad (Standard ch.20.fader = OPT 8) und stellt ihn am Ende auf den Ausgangswert zurück.
+Moves only the given path (default ch.20.fader = OPT 8) and restores its original value at the end.
 """
 import argparse
 import asyncio
@@ -31,7 +31,7 @@ def find_pid(port):
     out = subprocess.run(["ss", "-ltnpH", f"sport = :{port}"], capture_output=True, text=True).stdout
     for tok in out.split("pid=")[1:]:
         return int(tok.split(",")[0])
-    raise SystemExit(f"kein Dienst auf Port {port}")
+    raise SystemExit(f"no service on port {port}")
 
 
 class Client:
@@ -49,7 +49,7 @@ async def run_client(c, url, pin, stop, mover, path, values):
     await ws.send(json.dumps({"t": "hello", "pin": pin}))
     w = json.loads(await ws.recv())
     if w["t"] != "welcome":
-        raise SystemExit(f"{c.name}: Anmeldung fehlgeschlagen: {w}")
+        raise SystemExit(f"{c.name}: login failed: {w}")
     start_value = w["snapshot"]
     for k in path.split("."):
         start_value = start_value[k]
@@ -77,7 +77,7 @@ async def run_client(c, url, pin, stop, mover, path, values):
             pings[i] = time.perf_counter()
             await ws.send(json.dumps({"t": "ping", "id": i}))
             if mover:
-                # eine Fader-Fahrt: 30 Werte in einer Sekunde
+                # one fader sweep: 30 values in one second
                 for v in values:
                     await ws.send(json.dumps({"t": "set", "p": path, "v": v}))
                     await asyncio.sleep(1 / 30)
@@ -101,20 +101,20 @@ async def main():
     ap.add_argument("--url", default="ws://127.0.0.1:18020/ws")
     ap.add_argument("--port", type=int, default=18020)
     ap.add_argument("--pin", required=True)
-    ap.add_argument("--minuten", type=float, default=30)
+    ap.add_argument("--minutes", type=float, default=30)
     ap.add_argument("--clients", type=int, default=2)
-    ap.add_argument("--pfad", default="ch.20.fader")
+    ap.add_argument("--path", default="ch.20.fader")
     a = ap.parse_args()
 
     pid = find_pid(a.port)
     values = [round(-40 + 40 * abs((k % 30) - 15) / 15) for k in range(30)]
     stop = asyncio.Event()
     clients = [Client(f"client{i + 1}") for i in range(a.clients)]
-    tasks = [asyncio.create_task(run_client(c, a.url, a.pin, stop, i == 0, a.pfad, values)) for i, c in enumerate(clients)]
+    tasks = [asyncio.create_task(run_client(c, a.url, a.pin, stop, i == 0, a.path, values)) for i, c in enumerate(clients)]
     cpu0, rss0 = proc_stats(pid)
     t0 = time.time()
     samples = []
-    end = t0 + a.minuten * 60
+    end = t0 + a.minutes * 60
     while time.time() < end:
         await asyncio.sleep(min(60, max(1, end - time.time())))
         cpu, rss = proc_stats(pid)
@@ -126,15 +126,15 @@ async def main():
     starts = await asyncio.gather(*tasks)
     el = time.time() - t0
     cpu, rss = proc_stats(pid)
-    print("\nErgebnis")
-    print(f"  Dauer {el / 60:.1f} min, CPU des Dienstes im Mittel {100 * (cpu - cpu0) / el:.1f} % eines Kerns")
-    print(f"  Speicher {rss0 / 1024:.1f} → {rss / 1024:.1f} MB")
+    print("\nResult")
+    print(f"  Duration {el / 60:.1f} min, service CPU on average {100 * (cpu - cpu0) / el:.1f} % of one core")
+    print(f"  Memory {rss0 / 1024:.1f} → {rss / 1024:.1f} MB")
     for c in clients:
         r = sorted(c.rtts)
         med = r[len(r) // 2] if r else float("nan")
-        print(f"  {c.name}: {c.meters / el:.1f} Meter/s, {c.changed} changed-Nachrichten, ping Median {med:.1f} ms, "
-              f"max {max(r) if r else float('nan'):.1f} ms, Fehler {len(c.errors)}")
-    print(f"  {a.pfad} zurückgestellt auf {starts[0]}")
+        print(f"  {c.name}: {c.meters / el:.1f} Meter/s, {c.changed} changed messages, ping median {med:.1f} ms, "
+              f"max {max(r) if r else float('nan'):.1f} ms, errors {len(c.errors)}")
+    print(f"  {a.path} restored to {starts[0]}")
 
 
 if __name__ == "__main__":

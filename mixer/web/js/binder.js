@@ -1,14 +1,14 @@
-// Verbindet Bedienelemente mit Pfaden im Zustand: Bedienung → conn.set, Änderungen → Anzeige.
+// Binds controls to paths in the state: user input → conn.set, changes → display.
 export class Binder {
   constructor(conn) {
     this.conn = conn;
-    this.map = new Map();             // Pfad → [{apply}]
-    this.watchers = [];               // [{test, fn}] für Ableitungen (z. B. Solo aller Kanäle)
+    this.map = new Map();             // path → [{apply}]
+    this.watchers = [];               // [{test, fn}] for derived values (e.g. solo across all channels)
     conn.addEventListener('snapshot', () => this.refreshAll());
     conn.addEventListener('change', (e) => this.changed(e.detail.path, e.detail.value, e.detail.local));
   }
 
-  // ctl hat set(v) und onChange; get/put rechnen zwischen Zustand und Anzeige um.
+  // ctl has set(v) and onChange; get/put convert between state and display.
   control(path, ctl, { get = (v) => v, put = (v) => v } = {}) {
     ctl.onChange = (v) => this.conn.set(path, put(v));
     this.on(path, (v) => ctl.set(get(v)));

@@ -1,25 +1,25 @@
-# Hintergrund
+# Background
 
-Material, das man für die Nutzung nicht braucht, das aber erklärt, woher das Wissen stammt.
+Material that is not needed to use the project but explains where the knowledge comes from.
 
-| Ordner | Inhalt |
+| Folder | Content |
 |---|---|
-| `device/` | `device-info.md` (Sollverhalten laut Handbuch), `lsusb -v` in allen Betriebsarten und an USB 2.0, `versions.txt` (Firmware, Treiber, Testumgebung), `US-20x20_Setting.ini` (Einstellungsdatei des Windows-Panels) |
-| `protocol-evidence/` | `protocol.md`: jede Protokollaussage mit dem Mitschnitt, der sie belegt; `experiment-log.md`: Rohprotokoll aller Panel-Experimente; `capture-plan.md`: Liste der Experimente |
-| `tools/` | Analysewerkzeuge, siehe unten |
-| `vm/` | Aufbau der Windows-VM zum Mitschneiden: `vm-setup.md`, `host-setup.sh` (libvirt, Samba, usbmon), `capture-service.sh`, Anleitung für den Analyse-Agenten in der VM, Docker-Einstellung aus Phase 1 |
-| `design/` | Icon-Quellen in 1024 px |
+| `device/` | `device-info.md` (expected behavior according to the manual), `lsusb -v` in all modes and on USB 2.0, `versions.txt` (firmware, driver, test environment), `US-20x20_Setting.ini` (settings file of the Windows panel) |
+| `protocol-evidence/` | `protocol.md`: every protocol statement with the capture that proves it; `experiment-log.md`: experiment log of all panel experiments; `capture-plan.md`: list of the experiments |
+| `tools/` | Analysis tools, see below |
+| `vm/` | Setup of the Windows VM for capturing: `vm-setup.md`, `host-setup.sh` (libvirt, Samba, usbmon), `capture-service.sh`, `analysis-agent-instructions.md` (instructions for the analysis agent in the VM), Docker setting from phase 1 (`docker-compose.override.yml`) |
+| `design/` | Icon sources at 1024 px |
 
-## Werkzeuge
+## Tools
 
-| Datei | Läuft auf | Zweck |
+| File | Runs on | Purpose |
 |---|---|---|
-| `tascam_decoder.py` | Linux, Windows | dekodiert die Vendor-Nachrichten eines Mitschnitts (braucht `tshark`) |
-| `usb_analysis.py` | Linux, Windows | zeigt alle Nicht-Audio-Transfers eines Mitschnitts als Tabelle |
-| `check_doc.py` | Windows-VM | prüft die Beispiele in `USB-PROTOCOL.md` gegen die Mitschnitte |
-| `panel.py`, `capture.py` | Windows-VM | Panel per Maus bedienen und auf dem Host mitschneiden lassen |
-| `tone.py`, `iso.py` | Windows-VM | Testton abspielen, Pegel aus dem Audio-Strom eines Mitschnitts lesen |
+| `tascam_decoder.py` | Linux, Windows | decodes the vendor messages of a capture (needs `tshark`) |
+| `usb_analysis.py` | Linux, Windows | shows all non-audio transfers of a capture as a table |
+| `check_doc.py` | Windows VM | checks the examples in `USB-PROTOCOL.md` against the captures |
+| `panel.py`, `capture.py` | Windows VM | operate the panel with the mouse and have the host record a capture |
+| `tone.py`, `iso.py` | Windows VM | play a test tone, read levels from the audio stream of a capture |
 
-Die Mitschnitte selbst (etwa 700 MB) sind nicht im Repository. Die Skripte erwarten sie im Archiv neben dem Repository (`../tascam-us20x20-archiv/mitschnitte/`) (dort als `mitschnitte.zip`, vorher entpacken) oder über die Umgebungsvariable `MITSCHNITTE`. Die Anleitungen in `vm/` beschreiben den ursprünglichen Aufbau mit der Freigabe als Laufwerk `Z:`; die Pfade dort sind historisch.
+The captures themselves (about 700 MB) are not in the repository. The scripts expect them in the archive next to the repository (`../tascam-us20x20-archiv/mitschnitte/`) (stored there as `mitschnitte.zip`, unpack it first) or via the environment variable `CAPTURES`. The instructions in `vm/` describe the original setup with the share as drive `Z:`; the paths there are historical.
 
-Das Kernel-Vorbild für einen späteren Mixer-Treiber ist `sound/usb/mixer_us16x08.c` (Schwestergerät US-16x08) im Linux-Kernel.
+The kernel model for a later mixer driver is `sound/usb/mixer_us16x08.c` (sister device US-16x08) in the Linux kernel.

@@ -1,17 +1,17 @@
 #!/bin/bash
-# Baut snd-usb-audio mit den US-20x20-Patches (patches/) für den laufenden Ubuntu-Kernel und signiert ihn
-# mit dem MOK, falls Secure Boot an ist. Lädt nichts. Wird von ../load-driver.sh automatisch aufgerufen,
-# wenn kein passender Build existiert (erster Start, Kernel-Update). Von Hand: bash build.sh
+# Builds snd-usb-audio with the US-20x20 patches (patches/) for the running Ubuntu kernel and signs it
+# with the MOK if Secure Boot is on. Loads nothing. Called automatically by ../load-driver.sh
+# when no matching build exists (first start, kernel update). By hand: bash build.sh
 #
-# Bau-Ordner: ~/us20x20-build/linux-source-<KV> (wird bei jedem Lauf frisch ausgepackt)
-# Log:        ../logs/bauen.log
-# Umgebung:   QUELLE_EGAL=1  bauen, obwohl das linux-source-Paket nicht genau zum Kernel passt
+# Build folder: ~/us20x20-build/linux-source-<KV> (unpacked fresh on every run)
+# Log:          ../logs/build.log
+# Environment:  IGNORE_SOURCE_VERSION=1  build even though the linux-source package does not exactly match the kernel
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 LOGDIR="$(cd "$DIR/.." && pwd)/logs"
-LOG="$LOGDIR/bauen.log"
+LOG="$LOGDIR/build.log"
 PATCHES="$DIR/patches"
-KV=$(uname -r | cut -d- -f1)                 # z. B. 7.0.0
+KV=$(uname -r | cut -d- -f1)                 # e.g. 7.0.0
 SRC_TAR="/usr/src/linux-source-$KV/linux-source-$KV.tar.bz2"
 BUILD_ROOT="$HOME/us20x20-build"
 BUILD="$BUILD_ROOT/linux-source-$KV"
@@ -22,102 +22,102 @@ mkdir -p "$LOGDIR"
 exec > >(tee "$LOG") 2>&1
 
 ok()   { echo "  [ok]     $*"; }
-warn() { echo "  [WARNUNG] $*"; }
-fail() { echo "  [FEHLER] $*"; exit 1; }
+warn() { echo "  [WARNING] $*"; }
+fail() { echo "  [ERROR] $*"; exit 1; }
 
-echo "== $(date '+%F %T')  US-20x20-Treiber bauen, Kernel $(uname -r)"
+echo "== $(date '+%F %T')  build US-20x20 driver, kernel $(uname -r)"
 
-echo "== Voraussetzungen"
-ls "$PATCHES"/*.diff >/dev/null 2>&1 || fail "Keine .diff-Dateien in $PATCHES"
-ok "Patches: $(ls "$PATCHES"/*.diff | wc -l) Stück"
-[ -f "$SRC_TAR" ] || fail "Kernel-Quelle fehlt: $SRC_TAR  (sudo apt install linux-source-$KV, oder ../setup.sh)"
-ok "Quelle: $SRC_TAR"
-[ -d "$KBUILD" ] || fail "Kernel-Header fehlen: $KBUILD  (sudo apt install linux-headers-$(uname -r))"
-ok "Header: $KBUILD"
-# Passt der Ubuntu-Quellcode zum laufenden Kernel? Paketversion z. B. 7.0.0-48.48, Kernel 7.0.0-48-generic.
+echo "== Prerequisites"
+ls "$PATCHES"/*.diff >/dev/null 2>&1 || fail "No .diff files in $PATCHES"
+ok "patches: $(ls "$PATCHES"/*.diff | wc -l)"
+[ -f "$SRC_TAR" ] || fail "Kernel source missing: $SRC_TAR  (sudo apt install linux-source-$KV, or ../setup.sh)"
+ok "source: $SRC_TAR"
+[ -d "$KBUILD" ] || fail "Kernel headers missing: $KBUILD  (sudo apt install linux-headers-$(uname -r))"
+ok "headers: $KBUILD"
+# Does the Ubuntu source match the running kernel? Package version e.g. 7.0.0-48.48, kernel 7.0.0-48-generic.
 QV=$(dpkg-query -W -f='${Version}' "linux-source-$KV" 2>/dev/null)
 ABI=$(uname -r | cut -d- -f2)
 if [ "$(echo "$QV" | cut -d- -f2 | cut -d. -f1)" = "$ABI" ]; then
-  ok "Quellpaket linux-source-$KV $QV passt zu $(uname -r)"
-elif [ -n "$QUELLE_EGAL" ]; then
-  warn "Quellpaket $QV passt nicht zu $(uname -r), trotzdem weiter (QUELLE_EGAL gesetzt)"
+  ok "source package linux-source-$KV $QV matches $(uname -r)"
+elif [ -n "$IGNORE_SOURCE_VERSION" ]; then
+  warn "source package $QV does not match $(uname -r), continuing anyway (IGNORE_SOURCE_VERSION set)"
 else
-  fail "Quellpaket linux-source-$KV ist $QV, Kernel ist $(uname -r). Erst aktualisieren:
+  fail "Source package linux-source-$KV is $QV, kernel is $(uname -r). Update first:
            sudo apt update && sudo apt install --only-upgrade linux-source-$KV
-           (Ist kein passendes Paket verfügbar: mit QUELLE_EGAL=1 trotzdem bauen.)"
+           (If no matching package is available: build anyway with IGNORE_SOURCE_VERSION=1.)"
 fi
-command -v patch >/dev/null || fail "'patch' fehlt (sudo apt install patch)"
-command -v make  >/dev/null || fail "'make' fehlt (sudo apt install build-essential)"
+command -v patch >/dev/null || fail "'patch' missing (sudo apt install patch)"
+command -v make  >/dev/null || fail "'make' missing (sudo apt install build-essential)"
 
-# Das Modul muss mit derselben gcc-Hauptversion gebaut werden wie der Kernel.
+# The module must be built with the same gcc major version as the kernel.
 KGCC=$(sed -n 's/.*gcc[^)]*) \([0-9]*\)\..*/\1/p' /proc/version | head -1)
 SGCC=$(gcc -dumpversion 2>/dev/null | cut -d. -f1)
 CCARG=()
 if [ -z "$KGCC" ]; then
-  warn "gcc-Version des Kernels nicht erkannt ($(cat /proc/version)), nehme gcc $SGCC"
+  warn "gcc version of the kernel not recognized ($(cat /proc/version)), using gcc $SGCC"
 elif [ "$KGCC" = "$SGCC" ]; then
-  ok "gcc $SGCC wie der Kernel"
+  ok "gcc $SGCC, same as the kernel"
 elif command -v "gcc-$KGCC" >/dev/null; then
-  CCARG=(CC="gcc-$KGCC"); ok "Kernel ist mit gcc $KGCC gebaut, nehme gcc-$KGCC"
+  CCARG=(CC="gcc-$KGCC"); ok "kernel is built with gcc $KGCC, using gcc-$KGCC"
 else
-  fail "Kernel ist mit gcc $KGCC gebaut, installiert ist gcc ${SGCC:-keins}:  sudo apt install gcc-$KGCC"
+  fail "Kernel is built with gcc $KGCC, installed is gcc ${SGCC:-none}:  sudo apt install gcc-$KGCC"
 fi
 
 SB=""
 if mokutil --sb-state 2>/dev/null | grep -q enabled; then
   SB=1
-  sudo -v || fail "sudo nicht möglich (zum Signieren nötig)"
+  sudo -v || fail "sudo not possible (needed for signing)"
   sudo test -f "$MOK_DIR/MOK.priv" && sudo test -f "$MOK_DIR/MOK.der" \
-    || fail "Secure Boot ist an, aber es gibt keinen MOK in $MOK_DIR. Zuerst: bash $DIR/setup-mok.sh"
+    || fail "Secure Boot is on, but there is no MOK in $MOK_DIR. First: bash $DIR/setup-mok.sh"
   sudo mokutil --test-key "$MOK_DIR/MOK.der" 2>&1 | grep -q "already enrolled" \
-    || fail "MOK existiert, ist aber nicht eingetragen. Zuerst: bash $DIR/setup-mok.sh"
-  ok "Secure Boot an, MOK eingetragen"
+    || fail "MOK exists but is not enrolled. First: bash $DIR/setup-mok.sh"
+  ok "Secure Boot on, MOK enrolled"
 else
-  ok "Secure Boot aus, Signieren entfällt"
+  ok "Secure Boot off, no signing"
 fi
 
-echo; echo "== Quelle frisch auspacken nach $BUILD"
+echo; echo "== Unpack source fresh to $BUILD"
 rm -rf "$BUILD"
 mkdir -p "$BUILD_ROOT"
-tar xjf "$SRC_TAR" -C "$BUILD_ROOT" --wildcards '*/sound/usb/*' || fail "Auspacken fehlgeschlagen"
-[ -d "$BUILD/sound/usb" ] || fail "Nach dem Auspacken fehlt $BUILD/sound/usb"
-ok "ausgepackt"
+tar xjf "$SRC_TAR" -C "$BUILD_ROOT" --wildcards '*/sound/usb/*' || fail "Unpacking failed"
+[ -d "$BUILD/sound/usb" ] || fail "After unpacking, $BUILD/sound/usb is missing"
+ok "unpacked"
 cd "$BUILD" || exit 1
 
-echo; echo "== Patches anwenden"
+echo; echo "== Apply patches"
 TMP=$(mktemp)
 for p in "$PATCHES"/*.diff; do
   name=$(basename "$p")
   echo "-- $name"
   if ! patch -p1 -N --dry-run --no-backup-if-mismatch < "$p" > "$TMP" 2>&1; then
     cat "$TMP"; rm -f "$TMP"
-    fail "$name lässt sich nicht anwenden. Der Kernel hat sich geändert, die Patches müssen angepasst werden."
+    fail "$name cannot be applied. The kernel has changed, the patches need to be adapted."
   fi
   patch -p1 -N --no-backup-if-mismatch < "$p" | sed 's/^/     /'
 done
 rm -f "$TMP"
-ok "alle Patches angewendet"
+ok "all patches applied"
 
-echo; echo "== Bauen"
+echo; echo "== Build"
 START=$(date +%s)
 make -C "$KBUILD" M="$BUILD/sound/usb" "${CCARG[@]}" modules -j"$(nproc)" > "$BUILD/make.log" 2>&1
 RC=$?
-echo "make exit=$RC, Dauer $(( $(date +%s) - START )) s, Log: $BUILD/make.log"
+echo "make exit=$RC, duration $(( $(date +%s) - START )) s, log: $BUILD/make.log"
 grep -E ': (warning|error):' "$BUILD/make.log" | head -20
-[ "$RC" -eq 0 ] && [ -f sound/usb/snd-usb-audio.ko ] || { tail -30 "$BUILD/make.log"; fail "Bau fehlgeschlagen"; }
-ok "gebaut: vermagic $(modinfo -F vermagic sound/usb/snd-usb-audio.ko | awk '{print $1}')"
+[ "$RC" -eq 0 ] && [ -f sound/usb/snd-usb-audio.ko ] || { tail -30 "$BUILD/make.log"; fail "Build failed"; }
+ok "built: vermagic $(modinfo -F vermagic sound/usb/snd-usb-audio.ko | awk '{print $1}')"
 
 if [ -n "$SB" ]; then
-  echo; echo "== Signieren"
+  echo; echo "== Sign"
   SIGN="/usr/src/linux-headers-$(uname -r)/scripts/sign-file"
   for k in sound/usb/snd-usb-audio.ko sound/usb/snd-usbmidi-lib.ko; do
     if [ -x "$SIGN" ]; then
-      sudo "$SIGN" sha512 "$MOK_DIR/MOK.priv" "$MOK_DIR/MOK.der" "$k" || fail "Signieren von $k fehlgeschlagen"
+      sudo "$SIGN" sha512 "$MOK_DIR/MOK.priv" "$MOK_DIR/MOK.der" "$k" || fail "Signing $k failed"
     else
-      sudo kmodsign sha512 "$MOK_DIR/MOK.priv" "$MOK_DIR/MOK.der" "$k" || fail "Signieren von $k fehlgeschlagen"
+      sudo kmodsign sha512 "$MOK_DIR/MOK.priv" "$MOK_DIR/MOK.der" "$k" || fail "Signing $k failed"
     fi
     sudo chown "$USER" "$k"
-    ok "$(basename "$k") signiert von: $(modinfo -F signer "$k")"
+    ok "$(basename "$k") signed by: $(modinfo -F signer "$k")"
   done
 fi
-echo; ok "Fertig. Laden: bash $(cd "$DIR/.." && pwd)/load-driver.sh"
+echo; ok "Done. Load: bash $(cd "$DIR/.." && pwd)/load-driver.sh"

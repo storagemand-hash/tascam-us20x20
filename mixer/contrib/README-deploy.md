@@ -1,10 +1,10 @@
 # US-20x20 Mixer – Installation
 
-Dieser Ordner enthält alles, was zum Betrieb nötig ist: den Dienst `us20x20d` (Python), die Web-Oberfläche, die Dienst- und Starter-Dateien und die udev-Regel.
+This folder contains everything needed to run the mixer: the service `us20x20d` (Python), the web UI, the service and launcher files, and the udev rule.
 
-## Voraussetzungen
+## Requirements
 
-Linux mit systemd, Python ab 3.11, ein TASCAM US-20x20 am USB. Einmalig mit sudo (die Befehle zeigt auch `./install.sh --system`):
+Linux with systemd, Python 3.11 or later, a TASCAM US-20x20 on USB. Once, with sudo (`./install.sh --system` shows these commands too):
 
 ```sh
 sudo apt install python3-usb python3-websockets qrencode
@@ -12,33 +12,33 @@ sudo cp contrib/70-us20x20.rules /etc/udev/rules.d/
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 
-Danach das Gerät einmal ab- und wieder anstecken.
+Then unplug the device once and plug it back in.
 
-## Installieren und aktualisieren
+## Install and update
 
 ```sh
 ./install.sh
 ```
 
-- **Kopiert das Programm** nach `~/.local/share/us20x20-mixer`. Der Dienst läuft von dort, nicht aus diesem Ordner.
-- **Richtet ein:**
-  - den User-Dienst `us20x20d` (Port 8020, startet mit der Anmeldung)
-  - den Starter „US-20x20 Mixer“ im Anwendungsmenü
-- **PIN:** fragt beim ersten Mal nach einer PIN (4–12 Ziffern).
-- **Aktualisieren:** Ein erneuter Aufruf mit einer neueren Fassung ersetzt das Programm und startet den Dienst neu. Zustand, Szenen und PIN in `~/.config/us20x20` bleiben.
+- **Copies the program** to `~/.local/share/us20x20-mixer`. The service runs from there, not from this folder.
+- **Sets up:**
+  - the user service `us20x20d` (port 8020, starts at login)
+  - the launcher "US-20x20 Mixer" in the application menu
+- **PIN:** asks for a PIN (4–12 digits) the first time.
+- **Update:** running it again with a newer version replaces the program and restarts the service. State, scenes and PIN in `~/.config/us20x20` are kept.
 
-Entfernen: `./install.sh --entfernen`
+Remove: `./install.sh --remove`
 
-## Benutzen
+## Usage
 
-- **Am Rechner:** Starter „US-20x20 Mixer“ oder http://localhost:8020/
-- **Am Tablet:** Adresse und QR-Code stehen auf der Seite **Gerät** unter „Tablet verbinden“.
+- **On the computer:** launcher "US-20x20 Mixer" or http://localhost:8020/
+- **On a tablet:** address and QR code are on the **Device** page under "Connect tablet".
 
 ```sh
-systemctl --user status us20x20d        # läuft der Dienst?
-journalctl --user -u us20x20d -f        # Protokoll
-systemctl --user stop us20x20d          # anhalten, z. B. für das Tascam-Panel in einer VM
+systemctl --user status us20x20d        # is the service running?
+journalctl --user -u us20x20d -f        # log
+systemctl --user stop us20x20d          # stop, e.g. for the Tascam panel in a VM
 ```
 
-- **Die PIN schützt vor versehentlichem Zugriff, nicht vor Angreifern im WLAN.** Den Dienst nicht ins Internet stellen.
-- **„Im Gerät speichern“ und eine externe Clock** schalten erst nach einer Rückfrage.
+- **The PIN protects against accidental access, not against attackers on the Wi-Fi.** Do not expose the service to the internet.
+- **"Save to device" and an external clock** only take effect after a confirmation prompt.

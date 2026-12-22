@@ -1,4 +1,4 @@
-// Master-Sektion nach mockups/Master2.dc.html: Reverb, AUX MASTER, roter Stereo-Fader, Speichern.
+// Master section after mockups/Master2.dc.html: reverb, AUX MASTER, red stereo fader, save.
 import { el, range, fmt, faderPos, DB_VALUES, Knob, Fader, Toggle, Meter, faderScale, rawToDb } from './controls.js';
 
 const LAV = '#c6b6ee', AUXC = ['#c6b6ee', '#8fd0ee', '#8fd0ee', '#8fd0ee'];
@@ -12,7 +12,7 @@ export function createMaster(binder, conn, { onSave }) {
   const rev = el('section', 'ms-rev');
   const head = el('div', 'ms-head');
   head.append(el('span', 'ms-title dark', { text: 'REVERB' }),
-    binder.control('reverb.on', new Toggle({ text: 'ON', style: 'grey', onStyle: 'lit', label: 'Reverb an/aus', cls: 'ms-on' })).root);
+    binder.control('reverb.on', new Toggle({ text: 'ON', style: 'grey', onStyle: 'lit', label: 'Reverb on/off', cls: 'ms-on' })).root);
   const types = el('div', 'ms-types');
   const typeBtns = TYPES.map((t) => {
     const b = el('button', 'btn3d ms-type', { type: 'button', text: t, 'data-style': 'grey' });
@@ -45,15 +45,15 @@ export function createMaster(binder, conn, { onSave }) {
   }
   auxm.append(ag);
 
-  // --- Stereo-Master ---------------------------------------------------------------------------
+  // --- Stereo master ---------------------------------------------------------------------------
   const st = el('section', 'ms-stereo');
   const sh = el('div', 'ms-head');
   sh.append(el('span', 'ms-title', { text: 'STEREO MASTER' }),
-    binder.control('master.mute', new Toggle({ text: 'MUTE', style: 'grey', onStyle: 'mute', cls: 'ms-mute', label: 'Master stumm' })).root);
+    binder.control('master.mute', new Toggle({ text: 'MUTE', style: 'grey', onStyle: 'mute', cls: 'ms-mute', label: 'Master mute' })).root);
   const fr = el('div', 'ms-faderrow');
   const scale = faderScale(MASTER_MARKS);
   scale.classList.add('ms-scale');
-  const fader = binder.control('master.fader', new Fader({ red: true, width: 64, def: null, label: 'Stereo-Master' }));
+  const fader = binder.control('master.fader', new Fader({ red: true, width: 64, def: null, label: 'Stereo master' }));
   fader.root.classList.add('fader-master');
   const meters = [new Meter({ width: 20, cls: 'meter-master' }), new Meter({ width: 20, cls: 'meter-master' })];
   fr.append(scale, fader.root);
@@ -64,13 +64,13 @@ export function createMaster(binder, conn, { onSave }) {
   });
   st.append(sh, fr);
 
-  // --- Speichern -----------------------------------------------------------------------------
+  // --- Save --------------------------------------------------------------------------------
   const save = el('section', 'ms-save');
   const line = el('div', 'ms-saveline');
   const dot = el('span', 'ms-dot');
   const txt = el('span', 'ms-savetxt', { text: '–' });
   line.append(dot, txt);
-  const btn = el('button', 'ms-savebtn', { type: 'button', text: 'Im Gerät speichern …' });
+  const btn = el('button', 'ms-savebtn', { type: 'button', text: 'Save to device …' });
   btn.addEventListener('click', onSave);
   save.append(line, btn);
 
@@ -80,8 +80,8 @@ export function createMaster(binder, conn, { onSave }) {
     setMeter(raws) { raws.forEach((r, i) => meters[i].setDb(rawToDb(r))); },
     setUnsaved(unsaved, connected) {
       dot.classList.toggle('pending', !!unsaved);
-      txt.textContent = !connected ? 'Gerät nicht verbunden'
-        : unsaved ? 'Änderungen noch nicht im Gerät gespeichert' : 'Stand ist im Gerät gespeichert';
+      txt.textContent = !connected ? 'Device not connected'
+        : unsaved ? 'Changes not yet saved to device' : 'State is saved in the device';
       btn.disabled = !connected;
     },
   };

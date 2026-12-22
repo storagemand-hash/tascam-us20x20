@@ -1,19 +1,19 @@
-// Bedienelemente nach Entwurf Variante B: Knob, Fader, Meter, Taste, Pan, Lasche.
+// Controls after design variant B: knob, fader, meter, button, pan, flyout tab.
 //
-// Alle Regler arbeiten auf einer Liste erlaubter Werte (values) und melden Änderungen über onChange.
-// Bedienung für Maus und Finger über Pointer Events:
-//   ziehen (Knob senkrecht oder waagerecht, Fader senkrecht, Pan waagerecht), Shift = fein
-//   Mausrad: eine Stufe je Raste
-//   Doppelklick bzw. Doppeltipp: Startwert
-//   Tastatur: Pfeile eine Stufe, Bild auf/ab fünf Stufen, Pos1/Ende Grenzen
-// Mehrere Finger an mehreren Reglern gleichzeitig gehen, weil jeder Regler seinen Zeiger einfängt.
+// All controls work on a list of allowed values (values) and report changes via onChange.
+// Mouse and touch input via Pointer Events:
+//   drag (knob vertically or horizontally, fader vertically, pan horizontally), Shift = fine
+//   mouse wheel: one step per notch
+//   double-click or double-tap: default value
+//   keyboard: arrows one step, Page Up/Down five steps, Home/End limits
+// Several fingers on several controls at once work because each control captures its pointer.
 
-export const SCALE = { value: 1 };       // Skalierung der Bühne, setzt app.js
+export const SCALE = { value: 1 };       // stage scale, set by app.js
 
 const DOUBLE_TAP_MS = 320;
-const DRAG_FULL_PX = 220;                // Bühnen-Pixel für den ganzen Weg eines Knobs
+const DRAG_FULL_PX = 220;                // stage pixels for the full travel of a knob
 
-// --- Hilfen ---------------------------------------------------------------------------------
+// --- Helpers --------------------------------------------------------------------------------
 export function el(tag, cls, attrs = {}) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -41,15 +41,15 @@ function mix(hex, t, to) {
 export const capGradient = (c) =>
   `radial-gradient(circle at 35% 30%, ${mix(c, 0.55, '#ffffff')} 0%, ${c} 45%, ${mix(c, 0.45, '#000000')} 100%)`;
 
-// Formatierung wie im Entwurf
+// Formatting as in the design
 export const fmt = {
   sign: (v) => (v > 0 ? '+' + v : v < 0 ? '−' + -v : '0'),
   db: (v) => (v == null ? '−∞' : fmt.sign(v)),
-  hz: (f) => (f >= 1000 ? String(f / 1000).replace('.', ',') + 'k' : String(f)),
-  dec: (v) => String(v).replace('.', ','),
+  hz: (f) => (f >= 1000 ? String(f / 1000) + 'k' : String(f)),
+  dec: (v) => String(v),
 };
 
-// Fader-Kurve aus dem Entwurf: dB → Anteil von oben (0 = +6 dB, 1 = −∞)
+// Fader curve from the design: dB → fraction from the top (0 = +6 dB, 1 = −∞)
 const MARKS = [[6, 0], [0, 0.16], [-5, 0.28], [-10, 0.4], [-20, 0.58], [-30, 0.71], [-40, 0.81], [-60, 0.92], [-96, 0.985]];
 export function faderPos(v) {
   if (v == null) return 1;
@@ -62,7 +62,7 @@ export function faderPos(v) {
 export const FADER_MARKS = [[6, 0], [0, 0.16], [-5, 0.28], [-10, 0.4], [-20, 0.58], [-30, 0.71], [-40, 0.81], [-60, 0.92], [null, 1]];
 export const DB_VALUES = [null, ...range(-96, 6)];      // Fader, AUX, RETURN, AUX MASTER
 
-// --- Grundklasse für Regler mit Werteliste ------------------------------------------------------
+// --- Base class for controls with a value list ---------------------------------------------------
 class ValueControl {
   constructor(root, { values, value, def, onChange, label, format = String, pos }) {
     this.root = root;
@@ -70,7 +70,7 @@ class ValueControl {
     this.def = def === undefined ? values[0] : def;
     this.onChange = onChange || (() => {});
     this.format = format;
-    this.pos = pos;                      // optional: Wert → Anteil 0 … 1 (sonst gleichmäßig nach Index)
+    this.pos = pos;                      // optional: value → fraction 0 … 1 (otherwise linear by index)
     this.index = 0;
     this.disabled = false;
     root.tabIndex = 0;
@@ -94,7 +94,7 @@ class ValueControl {
 
   indexOf(v) {
     let i = this.values.findIndex((x) => sameValue(x, v));
-    if (i < 0 && typeof v === 'number') {             // nächstgelegener Wert
+    if (i < 0 && typeof v === 'number') {             // nearest value
       let best = Infinity;
       this.values.forEach((x, j) => {
         if (typeof x === 'number' && Math.abs(x - v) < best) { best = Math.abs(x - v); i = j; }
@@ -103,7 +103,7 @@ class ValueControl {
     return Math.max(0, i);
   }
 
-  // Von außen (Dienst) setzen: kein onChange
+  // Set from outside (service): no onChange
   set(v) {
     if (this.dragging) { this.pendingExternal = v; return; }
     this.index = this.indexOf(v);
@@ -111,7 +111,7 @@ class ValueControl {
     this.aria();
   }
 
-  // Durch Bedienung ändern
+  // Change by user input
   change(i) {
     i = Math.max(0, Math.min(this.values.length - 1, i));
     if (i === this.index) return;
@@ -157,7 +157,7 @@ class ValueControl {
       this.root.removeEventListener('pointercancel', up);
       this.dragging = null;
       this.root.classList.remove('active');
-      if (this.pendingExternal !== undefined) {         // Wert vom Dienst, der beim Ziehen kam
+      if (this.pendingExternal !== undefined) {         // value from the service that arrived while dragging
         const v = this.pendingExternal;
         this.pendingExternal = undefined;
         if (!sameValue(v, this.value)) this.set(v);
@@ -182,7 +182,7 @@ class ValueControl {
   wheel(e) {
     if (this.disabled) return;
     e.preventDefault();
-    // Mausrad: eine Stufe je Raste. Touchpad (kleine Pixelschritte): sammeln bis 40 px.
+    // Mouse wheel: one step per notch. Touchpad (small pixel steps): accumulate up to 40 px.
     let step = 0;
     if (e.deltaMode !== 0 || Math.abs(e.deltaY) >= 40) {
       step = Math.sign(e.deltaY);
@@ -206,7 +206,7 @@ class ValueControl {
 }
 
 // --- Knob ------------------------------------------------------------------------------------
-// Aufbau wie im Entwurf: gerippter Rand, gewölbte Kappe, Zeigerstrich. Optional Beschriftung und Wert.
+// Built as in the design: ribbed rim, domed cap, pointer line. Optional caption and value.
 export class Knob extends ValueControl {
   constructor(opts) {
     const { size = 30, cap = '#5b616b', pointer = '#ffffff', label = '', showValue = true, valueClass = '' } = opts;
@@ -244,7 +244,7 @@ export class Knob extends ValueControl {
 }
 
 // --- Fader -----------------------------------------------------------------------------------
-// Senkrechter Kanal-Fader mit Skala; Kappe weiß oder rot (Master). Werte in dB, None = −∞.
+// Vertical channel fader with scale; cap white or red (master). Values in dB, None = −∞.
 export class Fader extends ValueControl {
   constructor(opts) {
     const { red = false, height, width = 26, label = 'Fader' } = opts;
@@ -265,7 +265,7 @@ export class Fader extends ValueControl {
 
   wheelDir() { return 1; }
 
-  // Fader: höherer Index = lauter, Position von oben
+  // Fader: higher index = louder, position from the top
   indexForFrac(f) {
     f = Math.max(0, Math.min(1, f));
     let best = 0, bd = Infinity;
@@ -316,9 +316,9 @@ export class Pan extends ValueControl {
   render() { if (this.dot) this.dot.style.left = `${this.frac() * 100}%`; }
 }
 
-// --- Taste -----------------------------------------------------------------------------------
-// Stile wie im Entwurf: grey, dark, lit (grün), solo (gelb), mute (rot), phase (blau),
-// link (orange), lcf (hellblau), pre, post.
+// --- Button ----------------------------------------------------------------------------------
+// Styles as in the design: grey, dark, lit (green), solo (yellow), mute (red), phase (blue),
+// link (orange), lcf (light blue), pre, post.
 export class Toggle {
   constructor({ text, label, style = 'grey', onStyle = 'lit', offStyle, value = false, onChange, cls = '' }) {
     this.root = el('button', `btn3d ${cls}`, { type: 'button', text });
@@ -343,7 +343,7 @@ export class Toggle {
   setDisabled(d) { this.disabled = d; this.root.classList.toggle('disabled', d); }
 }
 
-// Taste, die reihum mehrere Zustände durchläuft, z. B. AUX-Abgriff AUS → PRE → POST.
+// Button that cycles through several states, e.g. AUX tap OFF → PRE → POST.
 export class Cycle {
   constructor({ states, value, onChange, label, cls = '' }) {
     this.states = states;                // [{value, text, style}]
@@ -370,7 +370,7 @@ export class Cycle {
   setDisabled(d) { this.disabled = d; this.root.classList.toggle('disabled', d); }
 }
 
-// --- Lasche (schmale Taste mit Dreieck am Feldrand) ----------------------------------------------
+// --- Flyout tab (narrow button with a triangle at the panel edge) --------------------------------
 export class Flap {
   constructor({ light = false, label, onToggle }) {
     this.root = el('button', 'flap' + (light ? ' flap-light' : ''), { type: 'button' });
@@ -389,8 +389,8 @@ export class Flap {
 }
 
 // --- Meter -----------------------------------------------------------------------------------
-// Segmentierte Pegelanzeige mit Spitzenwert-Halten. Gezeichnet über MeterBank in einem
-// requestAnimationFrame-Durchlauf für alle Meter.
+// Segmented level meter with peak hold. Drawn via MeterBank in one
+// requestAnimationFrame pass for all meters.
 const METER_FLOOR = -60;
 export function meterFrac(db) { return db <= METER_FLOOR ? 0 : Math.min(1, 1 - db / METER_FLOOR); }
 export function rawToDb(raw) { return raw > 0 ? 20 * Math.log10(raw / 32767) : -Infinity; }
@@ -411,7 +411,7 @@ export class Meter {
   setDb(db) { this.target = db; }
 
   tick(now, dt) {
-    // schnell hoch, langsam runter (etwa 24 dB/s), Spitze 1,5 s halten
+    // fast attack, slow release (about 24 dB/s), hold the peak for 1.5 s
     if (this.target >= this.shown) this.shown = this.target;
     else this.shown = Math.max(this.target, this.shown - 24 * dt);
     if (this.shown >= this.peak || now - this.peakTime > 1500) {
@@ -446,7 +446,7 @@ export const MeterBank = {
   },
 };
 
-// --- Reduktionsbalken des Kompressors (orange, von rechts) -------------------------------------
+// --- Compressor gain reduction bar (orange, from the right) ------------------------------------
 export class GrBar {
   constructor() {
     this.root = el('div', 'gr-bar', { 'aria-hidden': 'true' });

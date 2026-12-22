@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Master-Sektion</title>
+<title>Master Section</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -89,9 +89,9 @@ body{margin:0}
   <section style="flex:none;padding:12px 14px 14px;border-top:1px solid #111317;background:#191c21;display:flex;flex-direction:column;gap:8px">
     <div style="display:flex;align-items:center;gap:8px">
       <span style="width:8px;height:8px;border-radius:50%;background:#e6b33d;flex:none"></span>
-      <span style="font-size:12px;color:#c9cfd8;line-height:1.35">Änderungen noch nicht im Gerät gespeichert</span>
+      <span style="font-size:12px;color:#c9cfd8;line-height:1.35">Changes not yet saved to device</span>
     </div>
-    <button style="height:36px;border-radius:6px;border:1px solid #4a525c;background:#2b3038;color:#f1f3f6;font-size:13px;font-weight:600;font-family:inherit">Im Gerät speichern …</button>
+    <button style="height:36px;border-radius:6px;border:1px solid #4a525c;background:#2b3038;color:#f1f3f6;font-size:13px;font-weight:600;font-family:inherit">Save to device …</button>
   </section>
 </div>
 </x-dc>
@@ -116,7 +116,7 @@ class Component extends DCLogic {
     }));
     const rev = [
       { label: 'PRE ms', val: '90', cap: Y, rot: rot(90 / 250) },
-      { label: 'TIME s', val: '2,7', cap: Y, rot: rot(27 / 100) },
+      { label: 'TIME s', val: '2.7', cap: Y, rot: rot(27 / 100) },
       { label: 'DIFF', val: '20', cap: Y, rot: rot(20 / 100) },
       { label: 'RETURN', val: '−18', cap: '#e6e9ee', rot: rot(1 - pos(-18)) }
     ];

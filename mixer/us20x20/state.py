@@ -1,22 +1,22 @@
-"""Mixer-Zustand der App.
+"""Mixer state of the app.
 
-Das Gerät lässt sich nicht auslesen. Die App führt deshalb den kompletten Stand selbst und
-schreibt ihn bei Bedarf ins Gerät. Startwerte sind die Werte, die das Panel beim ersten Start schrieb.
+The device cannot be read back. The app therefore keeps the complete state itself and
+writes it to the device when needed. Initial values are the values the panel wrote on its first start.
 
-Jeder Wert hat einen Pfad, den auch die Oberfläche benutzt:
+Every value has a path, which the web UI uses as well:
 
-  ch.<1–20>.name | fader | pan | mute | solo | phase              fader dB oder None (−∞), pan −20 … 20
-  ch.<n>.eq.on                                                    EQ an/aus (gilt für alle Bänder)
-  ch.<n>.eq.<1–4>.gain | freq | q                                gain dB oder None (Low Cut, nur Band 1),
-                                                                  freq in Hz, q aus EQ_Q (nur Band 2, 3)
-  ch.<n>.comp.threshold | ratio | attack | release | gain | on   ratio als Verhältnis (1 … 16, inf),
+  ch.<1–20>.name | fader | pan | mute | solo | phase              fader dB or None (−∞), pan −20 … 20
+  ch.<n>.eq.on                                                    EQ on/off (applies to all bands)
+  ch.<n>.eq.<1–4>.gain | freq | q                                gain dB or None (Low Cut, band 1 only),
+                                                                  freq in Hz, q from EQ_Q (bands 2, 3 only)
+  ch.<n>.comp.threshold | ratio | attack | release | gain | on   ratio as a ratio (1 … 16, inf),
                                                                   release in ms
-  ch.<ungerade>.comp.link                                         gleichbedeutend mit link.<ungerade>
-  link.<1–19>                                                     Kanal n mit n+1 verbinden (nicht 10+11).
-                                                                  Eine Gruppe sind benachbarte verbundene Kanäle:
-                                                                  Kompressor, Mute und Solo gleich, Fader fahren
-                                                                  gemeinsam in dB; Paare 1+2, 3+4 … auch im Gerät
-                                                                  als Kompressor-Link
+  ch.<odd>.comp.link                                              same as link.<odd>
+  link.<1–19>                                                     link channel n with n+1 (not 10+11).
+                                                                  A group is a run of adjacent linked channels:
+                                                                  compressor, mute and solo are equal, faders move
+                                                                  together in dB; pairs 1+2, 3+4 … are also linked
+                                                                  in the device as compressor link
   ch.<n>.aux.<1–4>.tap | level                                    tap "off" | "pre" | "post"
   master.fader | mute
   aux.<1–4>.master
@@ -24,7 +24,7 @@ Jeder Wert hat einen Pfad, den auch die Oberfläche benutzt:
   route.<audio|mixer>.<1–20>                                     "pc:3" | "master:L" | "aux:2"
   device.pc_stereo | bypass | coax | clock | optical_high | rate
 
-set() prüft den Wert, ändert den Zustand und liefert die Nachrichten für das Gerät.
+set() checks the value, changes the state and returns the messages for the device.
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ CLOCKS = {"INTERNAL": 1, "WORD": 2, "COAXIAL": 3, "OPTICAL": 4}
 COAX = {"S/PDIF": 1, "AES/EBU": 2}
 RATES = [44100, 48000, 88200, 96000, 176400, 192000]
 SOURCE_NAMES = (["MIC/INST", "MIC/INST"] + ["MIC/LINE"] * 6 + ["LINE", "LINE", "COAX L", "COAX R"]
-                + [f"OPT {i}" for i in range(1, 9)])          # Eingangsart, als Platzhalter im Namensfeld
+                + [f"OPT {i}" for i in range(1, 9)])          # input type, used as placeholder in the name field
 
 
 class StateError(ValueError):
@@ -89,24 +89,24 @@ def default_state() -> dict:
     }
 
 
-# --- Wertprüfung -----------------------------------------------------------------------------
+# --- Value checks -----------------------------------------------------------------------------
 def _bool(v):
     if isinstance(v, bool):
         return v
-    raise StateError(f"an/aus erwartet, nicht {v!r}")
+    raise StateError(f"expected on/off, not {v!r}")
 
 
 def _int(v, lo, hi, allow_none=False):
     if v is None and allow_none:
         return None
     if isinstance(v, bool) or not isinstance(v, (int, float)) or v != int(v) or not lo <= v <= hi:
-        raise StateError(f"ganze Zahl {lo} … {hi}{' oder −∞' if allow_none else ''} erwartet, nicht {v!r}")
+        raise StateError(f"expected integer {lo} … {hi}{' or −∞' if allow_none else ''}, not {v!r}")
     return int(v)
 
 
 def _choice(v, options):
     if v not in options:
-        raise StateError(f"eins von {list(options)} erwartet, nicht {v!r}")
+        raise StateError(f"expected one of {list(options)}, not {v!r}")
     return v
 
 
@@ -116,15 +116,15 @@ def _ratio(v):
     try:
         f = float(v)
     except (TypeError, ValueError):
-        raise StateError(f"Ratio erwartet, nicht {v!r}") from None
+        raise StateError(f"expected ratio, not {v!r}") from None
     if f not in RATIOS:
-        raise StateError(f"Ratio: eine von {[r for r in RATIOS if r != math.inf]} oder inf")
+        raise StateError(f"ratio: one of {[r for r in RATIOS if r != math.inf]} or inf")
     return f
 
 
 def _source(v):
     if not isinstance(v, str) or ":" not in v:
-        raise StateError(f"Quelle wie 'pc:3', 'master:L' oder 'aux:2' erwartet, nicht {v!r}")
+        raise StateError(f"expected source like 'pc:3', 'master:L' or 'aux:2', not {v!r}")
     kind, n = v.split(":", 1)
     if kind == "pc" and n.isdigit() and 1 <= int(n) <= 20:
         return f"pc:{int(n)}"
@@ -132,7 +132,7 @@ def _source(v):
         return v
     if kind == "aux" and n.isdigit() and 1 <= int(n) <= 4:
         return f"aux:{int(n)}"
-    raise StateError(f"unbekannte Quelle {v!r}")
+    raise StateError(f"unknown source {v!r}")
 
 
 def source_addr(v: str):
@@ -144,15 +144,15 @@ def source_addr(v: str):
     return P.B_AUX, int(n)
 
 
-# --- Nachrichten aus dem Zustand -------------------------------------------------------------
+# --- Messages from the state ----------------------------------------------------------------
 class MixerState:
     def __init__(self, data: dict | None = None):
         self.data = data if data is not None else default_state()
-        self.unsaved = False            # Änderungen seit dem letzten „Im Gerät speichern“
+        self.unsaved = False            # changes since the last "Save to device"
         self.sent_mute: dict[int, bool] = {}
-        self.gvirt: dict[int, int] = {}  # Fader unter −∞ in einer Gruppe: gedachte Stellung, damit der Abstand bleibt
+        self.gvirt: dict[int, int] = {}  # fader below −∞ in a group: virtual position, so the offset is kept
 
-    # Gruppen --------------------------------------------------------------------------------
+    # Groups ---------------------------------------------------------------------------------
     def group_of(self, n: int) -> list[int]:
         lk = self.data["link"]
         a = n
@@ -178,7 +178,7 @@ class MixerState:
     def _set_link(self, n, value, mode):
         v = _bool(value)
         if n == 10 and v:
-            raise StateError("Kanal 10 und 11 liegen auf verschiedenen Seiten")
+            raise StateError("channels 10 and 11 are on different pages")
         lk = self.data["link"]
         affected = set(self.group_of(n)) | set(self.group_of(n + 1))
         lk[n] = v
@@ -193,7 +193,7 @@ class MixerState:
             msgs += self.mute_msgs(mode, solo_changed=True)
         for m in affected:
             self.gvirt.pop(m, None)
-        for odd in range(1, 20, 2):                      # Kompressor-Link im Gerät folgt den Paaren
+        for odd in range(1, 20, 2):                      # compressor link in the device follows the pairs
             self.data["ch"][odd]["comp"]["link"] = lk[odd]
         return self._dev(self._comp_msgs(affected) + msgs)
 
@@ -214,7 +214,7 @@ class MixerState:
         target = new if new is not None else min(old, floor)
         delta = target - old
         top = max(virt(m) for m in g) + delta
-        if top > P.FADER_MAX:                            # ganze Gruppe bleibt am oberen Ende stehen
+        if top > P.FADER_MAX:                            # whole group stops at the top end
             delta -= top - P.FADER_MAX
         msgs = []
         for m in g:
@@ -230,10 +230,10 @@ class MixerState:
                 msgs.append(P.fader(m, f))
         return self._dev(msgs)
 
-    # Zugriff --------------------------------------------------------------------------------
+    # Access ---------------------------------------------------------------------------------
     @staticmethod
     def from_json(obj: dict) -> "MixerState":
-        """JSON-Stand laden (Schlüssel sind dort Strings). Fehlendes wird mit Startwerten ergänzt."""
+        """Load JSON state (keys are strings there). Missing values are filled with initial values."""
         base = default_state()
 
         def merge(dst, src):
@@ -266,12 +266,12 @@ class MixerState:
         for part in path.split("."):
             key = int(part) if part.isdigit() else part
             if not isinstance(node, dict) or key not in node:
-                raise StateError(f"unbekannter Pfad {path!r}")
+                raise StateError(f"unknown path {path!r}")
             node = node[key]
         return node
 
     def validate(self):
-        """Jeden Wert einmal durch set() prüfen (ohne zu senden)."""
+        """Check every value once through set() (without sending)."""
         for path, v in list(self.paths()):
             self.set(path, v, mode=MODE_AUDIO, alone=True)
         self.unsaved = False
@@ -293,11 +293,11 @@ class MixerState:
     def snapshot(self) -> dict:
         return copy.deepcopy(self.to_json())
 
-    # Ändern ---------------------------------------------------------------------------------
+    # Change ---------------------------------------------------------------------------------
     def set(self, path: str, value, mode: int = MODE_AUDIO, alone: bool = False) -> list[bytes]:
-        """Wert prüfen und setzen. Gibt die Nachrichten zurück, die das Gerät braucht.
+        """Check and set a value. Returns the messages the device needs.
 
-        alone: einen Fader in einer Gruppe allein bewegen (Abstand innerhalb der Gruppe ändern)."""
+        alone: move one fader of a group on its own (changes the offset within the group)."""
         parts = path.split(".")
         head = parts[0]
         try:
@@ -323,7 +323,7 @@ class MixerState:
                 out = _int(int(parts[2]), 1, 20)
                 self.data["route"][key][out] = _source(value)
                 if ROUTE_KEY.get(mode) != key:
-                    return []                    # gilt erst in der anderen Betriebsart
+                    return []                    # only takes effect in the other mode
                 return self._dev([self.route_msg(key, out)])
             if head == "device" and len(parts) == 2:
                 return self._set_device(parts[1], value, mode)
@@ -331,7 +331,7 @@ class MixerState:
             if isinstance(e, StateError):
                 raise
             raise StateError(f"{path}: {e}") from None
-        raise StateError(f"unbekannter Pfad {path!r}")
+        raise StateError(f"unknown path {path!r}")
 
     def _dev(self, msgs):
         self.unsaved = True
@@ -343,7 +343,7 @@ class MixerState:
         key = rest[0] if rest else None
         if key == "name" and len(rest) == 1:
             if not isinstance(value, str) or len(value) > 24:
-                raise StateError("Name: Text bis 24 Zeichen")
+                raise StateError("name: text up to 24 characters")
             c["name"] = value
             return []
         if key == "fader" and len(rest) == 1:
@@ -369,23 +369,23 @@ class MixerState:
             f = rest[2]
             if f == "gain":
                 if value is None and b != 1:
-                    raise StateError("Low Cut gibt es nur im Band LOW")
+                    raise StateError("Low Cut exists only in band LOW")
                 new["gain"] = _int(value, P.EQ_GAIN_MIN, P.EQ_GAIN_MAX, allow_none=(b == 1))
             elif f == "freq":
                 if value not in P.EQ_FREQ_HZ:
-                    raise StateError("Frequenz aus der Tabelle erwartet")
+                    raise StateError("expected a frequency from the table")
                 idx = P.EQ_FREQ_HZ.index(value)
                 if (b == 1 and idx > 31) or (b == 4 and idx < 32):
-                    raise StateError("LOW bis 1600 Hz, HIGH ab 1700 Hz")
+                    raise StateError("LOW up to 1600 Hz, HIGH from 1700 Hz")
                 new["freq"] = value
             elif f == "q" and b in (2, 3):
                 if value not in P.EQ_Q:
-                    raise StateError(f"Q: eine von {P.EQ_Q}")
+                    raise StateError(f"Q: one of {P.EQ_Q}")
                 new["q"] = value
             elif f == "q" and value is None:
                 return []
             else:
-                raise StateError(f"unbekannter EQ-Wert {f!r}")
+                raise StateError(f"unknown EQ value {f!r}")
             band.update(new)
             return self._dev([self.eq_msg(n, b)])
         if key == "comp" and len(rest) == 2:
@@ -393,14 +393,14 @@ class MixerState:
             if f == "link":
                 if n % 2 != 1:
                     if value:
-                        raise StateError("Link wird am ungeraden Kanal geschaltet")
+                        raise StateError("link is switched on the odd channel")
                     return []
                 return self._set_link(n, value, mode)
             checks = {"threshold": lambda v: _int(v, P.COMP_THR_MIN, 0), "ratio": _ratio,
                       "attack": lambda v: _int(v, 2, 200), "gain": lambda v: _int(v, 0, 20), "on": _bool,
                       "release": lambda v: _rel(v)}
             if f not in checks:
-                raise StateError(f"unbekannter Kompressor-Wert {f!r}")
+                raise StateError(f"unknown compressor value {f!r}")
             v = checks[f](value)
             g = self.group_of(n)
             for m in g:
@@ -414,9 +414,9 @@ class MixerState:
             elif rest[2] == "level":
                 s["level"] = _int(value, P.FADER_MIN, P.FADER_MAX, True)
             else:
-                raise StateError(f"unbekannter AUX-Wert {rest[2]!r}")
+                raise StateError(f"unknown AUX value {rest[2]!r}")
             return self._dev([P.aux_send(n, a, TAPS[s["tap"]], s["level"])])
-        raise StateError(f"unbekannter Kanal-Pfad ch.{n}.{'.'.join(rest)}")
+        raise StateError(f"unknown channel path ch.{n}.{'.'.join(rest)}")
 
     def _set_reverb(self, f, value):
         r = self.data["reverb"]
@@ -424,7 +424,7 @@ class MixerState:
             _choice(value, list(P.REVERB_TYPES.values()))
             typ = [k for k, v in P.REVERB_TYPES.items() if v == value][0]
             pd, tm, df = P.REVERB_PRESETS[typ]
-            r.update(type=value, predelay=pd, time=tm / 10, diffusion=df)   # wie das Panel: Vorgaben laden
+            r.update(type=value, predelay=pd, time=tm / 10, diffusion=df)   # like the panel: load presets
             return self._dev([self.reverb_msg()])
         if f in ("predelay", "diffusion"):
             r[f] = _int(value, 0, 250 if f == "predelay" else 100)
@@ -433,7 +433,7 @@ class MixerState:
             try:
                 t = round(float(value) * 10)
             except (TypeError, ValueError):
-                raise StateError("Zeit in Sekunden erwartet") from None
+                raise StateError("expected time in seconds") from None
             r["time"] = _int(t, 1, 100) / 10
             return self._dev([self.reverb_msg()])
         if f == "return":
@@ -442,7 +442,7 @@ class MixerState:
         if f == "on":
             r["on"] = _bool(value)
             return self._dev([P.reverb_return(r["return"], r["on"])])
-        raise StateError(f"unbekannter Reverb-Wert {f!r}")
+        raise StateError(f"unknown reverb value {f!r}")
 
     def _set_device(self, f, value, mode):
         d = self.data["device"]
@@ -464,9 +464,9 @@ class MixerState:
         if f == "rate":
             d[f] = _choice(value, RATES)
             return self._dev([P.internal_rate(d[f])]) if mode == MODE_MIXER else []
-        raise StateError(f"unbekannte Geräteeinstellung {f!r}")
+        raise StateError(f"unknown device setting {f!r}")
 
-    # Bausteine ------------------------------------------------------------------------------
+    # Building blocks ------------------------------------------------------------------------
     def eq_msg(self, n, b):
         c = self.data["ch"][n]["eq"]
         band = c[b]
@@ -501,7 +501,7 @@ class MixerState:
         return P.route(out, blk, n)
 
     def effective_mute(self, n, mode) -> bool:
-        """In AUDIO I/F gibt es kein Solo-Kommando: Solo wird über Mute nachgebildet."""
+        """AUDIO I/F has no solo command: solo is emulated with mute."""
         c = self.data["ch"][n]
         if mode == MODE_MIXER:
             return c["mute"]
@@ -519,11 +519,11 @@ class MixerState:
             out += [P.solo(n, self.data["ch"][n]["solo"]) for n in range(1, 21)]
         return out
 
-    # Komplett schreiben ---------------------------------------------------------------------
+    # Write everything -----------------------------------------------------------------------
     def full_dump(self, mode: int) -> list[bytes]:
-        """Alle Nachrichten, um den App-Stand vollständig ins Gerät zu schreiben.
+        """All messages needed to write the complete app state to the device.
 
-        Clock wird nur geschrieben, wenn sie INTERNAL ist; eine externe Clock setzt nur der Nutzer selbst.
+        The clock is only written if it is INTERNAL; an external clock is only set by the user.
         """
         d, msgs = self.data, []
         for n in range(1, 21):
@@ -553,16 +553,16 @@ class MixerState:
 def _rel(v):
     v = _int(v, 10, 1000)
     if v % 10:
-        raise StateError("Release in Schritten von 10 ms")
+        raise StateError("release in steps of 10 ms")
     return v
 
 
 def pack(msgs: list[bytes], limit: int = P.REPLY_LEN) -> list[bytes]:
-    """Kommandos zu Nachrichten bis limit Bytes zusammenfassen, wie das Panel es tut."""
+    """Combine commands into messages of up to limit bytes, as the panel does."""
     out, cur = [], b""
     for m in msgs:
         if len(m) > limit:
-            raise ValueError("Kommando länger als eine Nachricht")
+            raise ValueError("command longer than one message")
         if len(cur) + len(m) > limit:
             out.append(cur)
             cur = b""

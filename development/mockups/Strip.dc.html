@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Kanalzug</title>
+<title>Channel Strip</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -37,12 +37,12 @@ input::placeholder{color:#6b665a}
     <div aria-hidden="true" style="height:4px;border-radius:2px;background:#0d1014;position:relative;overflow:hidden">
       <div style="position:absolute;right:0;top:0;bottom:0;width:{{grW}};background:#e8833a"></div>
     </div>
-    <button onClick="{{toggleComp}}" aria-label="Weitere Kompressor-Regler" style="position:absolute;right:0;top:28px;bottom:8px;width:11px;border:none;border-radius:4px 0 0 4px;padding:0;display:flex;align-items:center;justify-content:center;background:{{compTabBg}};cursor:pointer">
+    <button onClick="{{toggleComp}}" aria-label="More compressor controls" style="position:absolute;right:0;top:28px;bottom:8px;width:11px;border:none;border-radius:4px 0 0 4px;padding:0;display:flex;align-items:center;justify-content:center;background:{{compTabBg}};cursor:pointer">
       <svg width="6" height="9" viewBox="0 0 6 9" aria-hidden="true" style="transform:{{compTabRot}}"><path d="M0 0 L6 4.5 L0 9 Z" fill="{{compTabFg}}"></path></svg>
     </button>
     <sc-if value="{{compOpen}}" hint-placeholder-val="{{ false }}">
       <div style="position:absolute;left:100%;top:-1px;width:176px;box-sizing:border-box;padding:10px 10px 12px;border-radius:0 8px 8px 8px;background:#2c3139;border:1px solid #4a525c;box-shadow:0 10px 24px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:8px">
-        <span style="font-size:10px;font-weight:700;letter-spacing:.12em;color:#ef9a5d">COMP · KANAL {{num}}</span>
+        <span style="font-size:10px;font-weight:700;letter-spacing:.12em;color:#ef9a5d">COMP · CHANNEL {{num}}</span>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px">
           <sc-for list="{{compMore}}" as="k" hint-placeholder-count="3">
             <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
@@ -77,12 +77,12 @@ input::placeholder{color:#6b665a}
         <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#e6e9ee;text-align:right">{{b.g.val}}</span>
       </div>
     </sc-for>
-    <button onClick="{{toggleEq}}" aria-label="Weitere EQ-Regler" style="position:absolute;right:0;top:28px;bottom:8px;width:11px;border:none;border-radius:4px 0 0 4px;padding:0;display:flex;align-items:center;justify-content:center;background:{{eqTabBg}};cursor:pointer">
+    <button onClick="{{toggleEq}}" aria-label="More EQ controls" style="position:absolute;right:0;top:28px;bottom:8px;width:11px;border:none;border-radius:4px 0 0 4px;padding:0;display:flex;align-items:center;justify-content:center;background:{{eqTabBg}};cursor:pointer">
       <svg width="6" height="9" viewBox="0 0 6 9" aria-hidden="true" style="transform:{{eqTabRot}}"><path d="M0 0 L6 4.5 L0 9 Z" fill="{{eqTabFg}}"></path></svg>
     </button>
     <sc-if value="{{eqOpen}}" hint-placeholder-val="{{ false }}">
       <div style="position:absolute;left:100%;top:-1px;width:196px;box-sizing:border-box;padding:10px 10px 12px;border-radius:0 8px 8px 8px;background:#2c3139;border:1px solid #4a525c;box-shadow:0 10px 24px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:6px">
-        <span style="font-size:10px;font-weight:700;letter-spacing:.12em;color:#7cc4f0">EQ · KANAL {{num}}</span>
+        <span style="font-size:10px;font-weight:700;letter-spacing:.12em;color:#7cc4f0">EQ · CHANNEL {{num}}</span>
         <div style="display:grid;grid-template-columns:22px repeat(2,minmax(0,1fr));gap:4px;font-size:10px;color:#a3acb7;text-align:center">
           <span></span><span>Hz</span><span>Q</span>
         </div>
@@ -148,7 +148,7 @@ input::placeholder{color:#6b665a}
       <div style="display:flex;flex-direction:column;gap:6px;width:24px">
         <button aria-label="Solo" style="width:24px;height:24px;border-radius:4px;border:1px solid #3a4049;font-size:11px;font-weight:700;font-family:inherit;padding:0;background:{{soloBg}};color:{{soloFg}}">S</button>
         <button aria-label="Mute" style="width:24px;height:24px;border-radius:4px;border:1px solid #3a4049;font-size:11px;font-weight:700;font-family:inherit;padding:0;background:{{muteBg}};color:{{muteFg}}">M</button>
-        <button aria-label="Phase invertieren" style="width:24px;height:24px;border-radius:4px;border:1px solid #3a4049;font-size:12px;font-weight:600;font-family:inherit;padding:0;background:{{phaseBg}};color:{{phaseFg}}">Ø</button>
+        <button aria-label="Invert polarity" style="width:24px;height:24px;border-radius:4px;border:1px solid #3a4049;font-size:12px;font-weight:600;font-family:inherit;padding:0;background:{{phaseBg}};color:{{phaseFg}}">Ø</button>
       </div>
       <div style="position:relative;width:20px">
         <sc-for list="{{marks}}" as="m" hint-placeholder-count="9">
@@ -167,8 +167,8 @@ input::placeholder{color:#6b665a}
       </div>
     </div>
     <div style="border-radius:3px;background:#e7e1cf;display:flex;flex-direction:column;align-items:stretch;color:#2a2722;overflow:hidden">
-      <button onClick="{{closeAll}}" aria-label="Kanal {{num}}: alle Klappfelder schließen" style="height:22px;border:none;border-bottom:1px solid #cfc8b3;background:#ddd6c1;color:#2a2722;font-size:15px;font-weight:700;font-family:inherit;padding:0;cursor:pointer">{{num}}</button>
-      <input aria-label="Name von Kanal {{num}}" defaultValue="{{label}}" placeholder="{{src}}" style="height:22px;border:none;background:transparent;text-align:center;font-size:11px;font-weight:600;font-family:inherit;color:#2a2722;padding:0 4px;min-width:0;outline-offset:-2px">
+      <button onClick="{{closeAll}}" aria-label="Channel {{num}}: close all flyouts" style="height:22px;border:none;border-bottom:1px solid #cfc8b3;background:#ddd6c1;color:#2a2722;font-size:15px;font-weight:700;font-family:inherit;padding:0;cursor:pointer">{{num}}</button>
+      <input aria-label="Name of channel {{num}}" defaultValue="{{label}}" placeholder="{{src}}" style="height:22px;border:none;background:transparent;text-align:center;font-size:11px;font-weight:600;font-family:inherit;color:#2a2722;padding:0 4px;min-width:0;outline-offset:-2px">
     </div>
   </div>
 </div>
@@ -177,8 +177,8 @@ input::placeholder{color:#6b665a}
 class Component extends DCLogic {
   renderVals() {
     const FREQ = [32,40,50,60,70,80,90,100,125,150,175,200,225,250,300,350,400,450,500,600,700,800,850,900,950,1000,1100,1200,1300,1400,1500,1600,1700,1800,1900,2000,2200,2400,2600,2800,3000,3200,3400,3600,3800,4000,4500,5000,5500,6000,6500,7000,7500,8000,9000,10000,11000,12000,13000,14000,15000,16000,17000,18000];
-    const QS = ['0,25','0,5','1','2','4','8','16'];
-    const RATIOS = ['1:1','1,1:1','1,3:1','1,5:1','1,7:1','2:1','2,5:1','3:1','3,5:1','4:1','5:1','6:1','8:1','16:1','∞:1'];
+    const QS = ['0.25','0.5','1','2','4','8','16'];
+    const RATIOS = ['1:1','1.1:1','1.3:1','1.5:1','1.7:1','2:1','2.5:1','3:1','3.5:1','4:1','5:1','6:1','8:1','16:1','∞:1'];
     const MARKS = [[6,0],[0,.16],[-5,.28],[-10,.4],[-20,.58],[-30,.71],[-40,.81],[-60,.92],[null,1]];
     const pos = (v) => {
       if (v == null) return 1;
@@ -190,7 +190,7 @@ class Component extends DCLogic {
     };
     const sgn = (v) => v > 0 ? '+' + v : v < 0 ? '−' + (-v) : '0';
     const db = (v) => v == null ? '−∞' : sgn(v);
-    const hz = (f) => f >= 1000 ? String(f / 1000).replace('.', ',') + 'k' : String(f);
+    const hz = (f) => f >= 1000 ? String(f / 1000) + 'k' : String(f);
     const knob = (label, val, frac, cap) => ({
       label, val, cap, rot: 'rotate(' + Math.round(-135 + 270 * Math.max(0, Math.min(1, frac))) + 'deg)'
     });
@@ -219,7 +219,7 @@ class Component extends DCLogic {
     });
     const bands = [band('HI', e.hi, HI, 32, 63, false), band('HM', e.hm, MID, 0, 63, false),
       band('LM', e.lm, MID, 0, 63, false), band('LO', e.lo, HI, 0, 31, true)];
-    const TAPS = { 1: ['AUS', '#2b3038', '#a3acb7'], 2: ['PRE', '#4a3f1d', '#f0d77a'], 3: ['POST', '#e3c24f', '#1a1a1a'] };
+    const TAPS = { 1: ['OFF', '#2b3038', '#a3acb7'], 2: ['PRE', '#4a3f1d', '#f0d77a'], 3: ['POST', '#e3c24f', '#1a1a1a'] };
     const aux = ch.aux.map((a, i) => ({ n: String(i + 1), k: knob('', db(a.lvl), 1 - pos(a.lvl), AUXC[i]),
       tap: TAPS[a.tap][0], tapBg: TAPS[a.tap][1], tapFg: TAPS[a.tap][2] }));
     const marks = MARKS.map(([v, t]) => ({ t: v == null ? '−∞' : sgn(v), top: (3 + 94 * t) + '%' }));

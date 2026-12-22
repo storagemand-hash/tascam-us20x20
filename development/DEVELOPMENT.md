@@ -1,253 +1,253 @@
-# US-20x20 Mixer – Entwicklungsdokumentation
+# US-20x20 Mixer – Development Documentation
 
-Stand 22.12.2026. Der Weg vom ersten Test unter Linux bis zum fertigen Mixer.
+As of 2026-12-22. The path from the first test under Linux to the finished mixer.
 
-## Überblick
+## Overview
 
-Das TASCAM US-20x20 lässt sich seit dem 22.12.2026 vollständig unter Linux mischen: Ein Dienst auf dem Rechner steuert den DSP-Mixer des Geräts, bedient wird er über eine Web-Oberfläche am Rechner oder am Tablet.
+Since 2026-12-22 the TASCAM US-20x20 can be mixed entirely under Linux: a service on the computer controls the device's DSP mixer, and it is operated through a web UI on the computer or on a tablet.
 
-TASCAM liefert nur einen Windows-Treiber mit Settings Panel und pflegt ihn nicht mehr. Unter Linux lief zwar Audio, der interne Mixer mit EQ, Kompressor, Fadern, AUX, Reverb und Routing war aber nicht erreichbar.
+TASCAM supplies only a Windows driver with a Settings Panel and no longer maintains it. Audio did work under Linux, but the internal mixer with EQ, compressor, faders, AUX, reverb and routing was not reachable.
 
-| Phase | Inhalt | Zeitraum | Ergebnis |
+| Phase | Contents | Period | Result |
 | --- | --- | --- | --- |
-| 1 | Audio unter Linux absichern | 18.–20.12.2026 | zwei Kernel-Korrekturen in `snd-usb-audio`, Ordner `driver/` |
-| 2a | USB-Protokoll des Settings Panels entschlüsseln | 21.12.2026 | 92 Mitschnitte, Protokollbeschreibung `mixer/docs/USB-PROTOCOL.md` |
-| 2b | Mixer-Programm bauen | 22.12.2026 | Dienst `us20x20d` mit Web-Oberfläche, Ordner `mixer/` |
-| 3 | Mixer-Steuerung im Kernel | offen | Ausblick |
+| 1 | Make audio under Linux reliable | 2026-12-18 – 2026-12-20 | two kernel fixes in `snd-usb-audio`, folder `driver/` |
+| 2a | Decode the USB protocol of the Settings Panel | 2026-12-21 | 92 captures, protocol description `mixer/docs/USB-PROTOCOL.md` |
+| 2b | Build the mixer program | 2026-12-22 | service `us20x20d` with web UI, folder `mixer/` |
+| 3 | Mixer control in the kernel | open | outlook |
 
-Belege, Analysewerkzeuge und Gerätedaten liegen in `background/`.
+Evidence, analysis tools and device data are in `background/`.
 
-## Ausgangslage und Phase 1: Audio
+## Starting point and phase 1: audio
 
-Phase 1 hat Audio unter Linux mit zwei Korrekturen am Kernel-Treiber `snd-usb-audio` zuverlässig gemacht; der Mixer blieb dabei noch unerreichbar.
+Phase 1 made audio under Linux reliable with two fixes to the kernel driver `snd-usb-audio`; the mixer remained unreachable at that point.
 
-Die Bestandsaufnahme am 18.12.2026 zeigte ein class-compliant Gerät mit USB Audio Class 2.0. Linux bindet es mit dem Standardtreiber, `amixer` findet aber keinen einzigen Regler. Ein eigenes Vendor-Interface gibt es nicht, der DSP wird also über Steuer-Transfers an Endpunkt 0 gesteuert.
+The inventory on 2026-12-18 showed a class-compliant device with USB Audio Class 2.0. Linux binds it with the standard driver, but `amixer` finds not a single control. There is no separate vendor interface, so the DSP is controlled via control transfers on endpoint 0.
 
-Zwei Fehler im Audiobetrieb waren zu beheben:
+Two faults in audio operation had to be fixed:
 
-- **Abtastrate:** Mit 20 Kanälen klingt das Gerät ab 176,4 kHz gestört. Die Korrektur begrenzt 20 Kanäle auf höchstens 96 kHz, darüber nutzt der Treiber die 12-Kanal-Einstellung.
-- **Aufnahme allein:** Eine Aufnahme ohne gleichzeitige Wiedergabe bricht mit „Input/output error“ ab, weil das Gerät seinen Takt erst mit der Wiedergabe startet. Die Korrektur lässt den Wiedergabe-Endpunkt während jeder Aufnahme mit Stille mitlaufen.
+- **Sample rate:** With 20 channels the device sounds distorted from 176.4 kHz upward. The fix limits 20 channels to at most 96 kHz; above that the driver uses the 12-channel setting.
+- **Capture only:** A recording without simultaneous playback aborts with "Input/output error", because the device only starts its clock together with playback. The fix keeps the playback endpoint running with silence during every recording.
 
-Ergebnis ist der Ordner `driver/`: Er baut den gepatchten Treiber, signiert ihn für Secure Boot und lädt ihn über zwei Starter im Menü „TASCAM US-20x20“.
+The result is the folder `driver/`: it builds the patched driver, signs it for Secure Boot and loads it via two launchers in the "TASCAM US-20x20" menu.
 
-Als Vorlage für den Mixer diente schon hier das Schwestergerät US-16x08. Dafür gibt es im Kernel einen Mixer-Treiber (`mixer_us16x08.c`).
+Already at this stage the sister device US-16x08 served as the model for the mixer. The kernel has a mixer driver for it (`mixer_us16x08.c`).
 
-## Phase 2a: Protokoll entschlüsseln
+## Phase 2a: decoding the protocol
 
-Phase 2a hat am 21.12.2026 das komplette Steuerprotokoll des Settings Panels aus 92 USB-Mitschnitten abgeleitet, ohne selbst ein einziges Kommando an das Gerät zu senden.
+On 2026-12-21, phase 2a derived the complete control protocol of the Settings Panel from 92 USB captures, without sending a single command to the device itself.
 
-**Umgebung:**
+**Environment:**
 
-- Windows-10-VM `win10-tascam` unter QEMU/libvirt mit TASCAM-Treiber und Settings Panel V4.00
-- das Gerät per USB-Passthrough in der VM
-- Ablage auf dem Host als Samba-Freigabe, in der VM Laufwerk Z:
-- Mitschnitt auf dem Host mit `dumpcap` an `usbmon4`, Auswertung mit `tshark` und einem eigenen Dekoder (`background/tools/tascam_decoder.py`)
+- Windows 10 VM `win10-tascam` under QEMU/libvirt with the TASCAM driver and Settings Panel V4.00
+- the device in the VM via USB passthrough
+- storage on the host as a Samba share, drive Z: in the VM
+- capture on the host with `dumpcap` on `usbmon4`, analysis with `tshark` and a custom decoder (`background/tools/tascam_decoder.py`)
 
-**Vorgehen:** Pro Mitschnitt genau eine Aktion im Panel, mit bekanntem Vorher- und Nachher-Wert, zum Beispiel Fader Kanal 1 von 0 auf −10 dB. Die Firmware wurde dabei von 1.02 auf 2.00 aktualisiert; das Protokoll blieb gleich.
+**Method:** Exactly one action in the panel per capture, with a known before and after value, for example fader channel 1 from 0 to −10 dB. The firmware was updated from 1.02 to 2.00 along the way; the protocol stayed the same.
 
-**Ergebnis:** Das Panel spricht wie beim US-16x08 über Vendor-Control-Transfers an Endpunkt 0. Gesetzt wird mit Request `0x1D`, gelesen mit `0x1E`, immer 64 Bytes. Jede Nachricht besteht aus Elementen der Form Typ, Länge, Wert. Ein Parameter wird über Block und Kanal adressiert: `61 02 <Block> 62 02 <Kanal> <Parameter> 02 <Wert>`, mit den Blöcken Ausgang, Master, Computer, Kanal und AUX.
+**Result:** As with the US-16x08, the panel talks via vendor control transfers on endpoint 0. Setting uses request `0x1D`, reading uses `0x1E`, always 64 bytes. Each message consists of elements of the form type, length, value. A parameter is addressed by block and channel: `61 02 <block> 62 02 <channel> <parameter> 02 <value>`, with the blocks output, master, computer, channel and AUX.
 
-Die maßgebliche Beschreibung aller Parameter mit Wertebereichen und Beispielbytes ist `mixer/docs/USB-PROTOCOL.md`. Zwei Befunde prägten die spätere Architektur:
+The authoritative description of all parameters with value ranges and example bytes is `mixer/docs/USB-PROTOCOL.md`. Two findings shaped the later architecture:
 
-- **Werte lesbar:** Das Gerät meldet Status (Betriebsart, Rate, Clock, Firmware) und Pegel, aber **keine Mixer-Werte**. Das Programm muss den Mixer-Stand deshalb selbst führen.
-- **Schreiben beim Start:** Das Panel schreibt beim Öffnen seinen kompletten Zustand ins Gerät.
+- **Readable values:** The device reports status (mode, rate, clock, firmware) and meter levels, but **no mixer values**. The program therefore has to keep track of the mixer state itself.
+- **Writing at startup:** When opened, the panel writes its complete state to the device.
 
-## Gestaltung der Oberfläche
+## Web UI design
 
-Die Oberfläche folgt einem eigenen Entwurf im Stil eines analogen Pults. Abgenommen wurde Variante B mit 3D-Reglern und rotem Master-Fader. Das vorhandene `tascam-gtk` des US-16x08 diente nur als Gegenbeispiel.
+The web UI follows a custom design in the style of an analog console. Variant B with 3D knobs and a red master fader was accepted. The existing `tascam-gtk` of the US-16x08 served only as a counterexample.
 
-**Seiten:**
+**Pages:**
 
-- **Analog 1–10 und Digital 11–20:** je zehn Kanalzüge, rechts der Master
-- **Ausgänge:** die Quelle für jeden der 20 Ausgänge
-- **Gerät:** Status, Clock, Digitalformat, Szenen, Speichern, Zugang
+- **Analog 1–10 and Digital 11–20:** ten channel strips each, the master on the right
+- **Outputs:** the source for each of the 20 outputs
+- **Device:** status, clock, digital format, scenes, saving, access
 
-**Kanalzug von oben nach unten** wie am analogen Pult:
+**Channel strip from top to bottom**, as on an analog console:
 
-1. Kompressor mit RATIO und GAIN, dazu die Anzeige der Pegelreduktion
-2. EQ mit vier Gain-Knöpfen
-3. AUX 1–4 mit Abgriff AUS, PRE oder POST
+1. Compressor with RATIO and GAIN, plus the gain reduction display
+2. EQ with four gain knobs
+3. AUX 1–4 with tap OFF, PRE or POST
 4. Pan
-5. Fader mit S, M und Ø als kleine quadratische Tasten daneben
-6. Kanalnummer und editierbarer Name
+5. Fader with S, M and Ø as small square buttons next to it
+6. Channel number and editable name
 
-**Klappfelder:** Selten gebrauchte Regler liegen hinter einer schmalen Lasche am rechten Rand. Beim Kompressor sind das THR, ATT und REL, beim EQ Frequenz, Güte und LOW CUT. Es ist immer nur ein Klappfeld offen; ein Tipp auf eine Kanalnummer schließt alle.
+**Flyouts:** Rarely used controls sit behind a narrow flyout tab on the right edge. For the compressor these are THR, ATT and REL, for the EQ frequency, Q and LOW CUT. Only one flyout is open at a time; a tap on a channel number closes all of them.
 
-**Änderungen nach der ersten Durchsicht:**
+**Changes after the first review:**
 
-- Die Zeile mit Kanalnummern oben entfiel, die Nummer steht unten am Fader.
-- dB-Werte unter den Fadern entfielen.
-- Ausgeschaltete Mute-Tasten sind grau statt dunkelrot.
+- The row of channel numbers at the top was dropped; the number sits at the bottom by the fader.
+- dB values below the faders were dropped.
+- Mute buttons that are off are gray instead of dark red.
 
-Die Entwürfe liegen als HTML in `development/mockups/`; abgenommen sind die Dateien mit `2` im Namen.
+The drafts are HTML files in `development/mockups/`; the accepted ones are the files with `2` in the name.
 
-## Architektur
+## Architecture
 
-Der Mixer besteht aus einem Dienst `us20x20d`, der als einziges Programm mit dem Gerät spricht, und einer Web-Oberfläche, die jeder Browser im Heimnetz laden kann.
+The mixer consists of a service `us20x20d`, which is the only program that talks to the device, and a web UI that any browser on the home network can load.
 
 ```
- Browser am Rechner ─┐      ┌─ Dienst us20x20d (Python) ──────────────────────┐
-                     │      │  Hub: WebSocket und HTTP                        │
- Tablet im WLAN ─────┼──────┼─ Anmeldung mit PIN, Änderungen an alle          │
-   WebSocket,        │      │        ↕                                        │
-   Port 8020         ┘      │  Zustand und Ablage                             │
-                            │  Mixer-Stand, Szenen, PIN in ~/.config          │
-                            │        ↕                                        │
-                            │  USB-Thread (pyusb)                             │      US-20x20
-                            │  sendet Befehle, liest Pegel 36-mal/s  ←────────┼───→  DSP-Mixer
-                            └─────────────────────────────────────────────────┘  Vendor-Control an EP0
+ Browser on computer ─┐      ┌─ Service us20x20d (Python) ─────────────────────┐
+                      │      │  Hub: WebSocket and HTTP                        │
+ Tablet on Wi-Fi ─────┼──────┼─ Sign-in with PIN, changes to all               │
+   WebSocket,         │      │        ↕                                        │
+   port 8020          ┘      │  State and storage                              │
+                             │  Mixer state, scenes, PIN in ~/.config          │
+                             │        ↕                                        │
+                             │  USB thread (pyusb)                             │      US-20x20
+                             │  sends commands, reads meters 36 times/s ←──────┼───→  DSP mixer
+                             └─────────────────────────────────────────────────┘  Vendor control on EP0
 ```
 
-Weil das Gerät seine Mixer-Werte nicht meldet, ist der Zustand im Dienst die einzige Quelle für den Mixer-Stand. Jede Änderung geht an das Gerät und als Meldung an alle verbundenen Browser, so bleiben Rechner und Tablet gleich.
+Because the device does not report its mixer values, the state in the service is the only source for the mixer state. Every change goes to the device and, as a message, to all connected browsers, so computer and tablet stay in sync.
 
-- **Dienst:** Python mit asyncio, pyusb in einem eigenen Thread und websockets. Schnelle Fader-Bewegungen werden gebündelt; Pegel gehen 20-mal pro Sekunde an jeden Browser.
-- **Oberfläche:** reines HTML, CSS und JavaScript ohne Build-Schritt, auf eine Bühne von 1280 × 900 Punkten skaliert.
-- **Nachrichten:** JSON über WebSocket, zum Beispiel `{"t":"set","p":"ch.9.fader","v":-10}`. Jeder Wert hat einen Pfad wie `ch.<n>.comp.ratio` oder `route.audio.3`.
-- **Zugang:** Anmeldung mit PIN; danach merkt sich der Browser ein Token 180 Tage lang. Nach 5 Fehlversuchen sperrt der Dienst die Adresse für 60 s.
-- **Startverhalten:** wählbar zwischen „Gerät unverändert lassen“ und „Stand des Dienstes ins Gerät schreiben“.
-- **Betriebsart:** Wechselt sie an der MODE-Taste, sendet der Dienst das passende Routing.
+- **Service:** Python with asyncio, pyusb in its own thread, and websockets. Fast fader movements are batched; meter values go to each browser 20 times per second.
+- **Web UI:** plain HTML, CSS and JavaScript without a build step, scaled to a stage of 1280 × 900 points.
+- **Messages:** JSON over WebSocket, for example `{"t":"set","p":"ch.9.fader","v":-10}`. Each value has a path such as `ch.<n>.comp.ratio` or `route.audio.3`.
+- **Access:** sign-in with PIN; afterwards the browser keeps a token for 180 days. After 5 failed attempts the service locks out the address for 60 s.
+- **Startup behavior:** selectable between "Leave device unchanged" and "Write service state to device".
+- **Mode:** If it changes via the MODE button, the service sends the matching routing.
 
-## Phase 2b: Umsetzung in 14 Schritten
+## Phase 2b: implementation in 14 steps
 
-Phase 2b lief am 22.12.2026 in den Schritten 0 bis 13 ab. Jeder Schritt endete mit Tests, einer Abnahme am Gerät und einem Commit.
+Phase 2b ran on 2026-12-22 in steps 0 to 13. Each step ended with tests, an acceptance check at the device, and a commit.
 
-Die Reihenfolge ging vom Sichersten zum Riskantesten: erst Code ohne Gerät, dann nur lesen, dann ein einzelnes Kommando, erst danach alles.
+The order went from safest to riskiest: first code without the device, then read-only, then a single command, and only after that everything.
 
-| Schritt | Inhalt |
+| Step | Contents |
 | --- | --- |
-| 13 | Abschluss: User-Dienst, Starter, `install.sh`, QR-Code, Dauerlauf, README; danach deploy-Ordner und Icon |
-| – | Kanalgruppen (siehe eigener Abschnitt) |
-| 12 | Dienst mit dem echten Gerät, Laufzeitmessung ping/pong |
-| 11 | Seiten Ausgänge und Gerät; Startverhalten, PIN ändern, verbundene Geräte |
-| 10 | Kanalzug, Master, beide Mixer-Seiten |
-| 9 | Bedienelemente: Drehknopf, Fader, Pan, Tasten, Meter, Klappfeld |
-| 8 | Grundgerüst der Web-Oberfläche: Skalierung, Seiten, Anmeldung |
-| 7 | Dienst `us20x20d` mit WebSocket und PIN |
-| 6 | Zustand, Dateien, Szenen |
-| 5 | Alle Parameter über die Kommandozeile, geprüft mit Testton |
-| 4 | Erstes Kommando: Kompressor Kanal 9 |
-| 3 | Pegel lesen |
-| 2 | USB-Zugriff, nur lesen: Statusabfrage |
-| 1 | Protokollbibliothek ohne Gerät |
-| 0 | Pakete, udev-Regel, Repository, Gerät aus der VM zurück |
+| 13 | Wrap-up: user service, launcher, `install.sh`, QR code, soak test, README; afterwards deploy folder and icon |
+| – | Channel groups (see separate section) |
+| 12 | Service with the real device, ping/pong latency measurement |
+| 11 | Outputs and Device pages; startup behavior, change PIN, connected devices |
+| 10 | Channel strip, master, both mixer pages |
+| 9 | Controls: knob, fader, pan, buttons, meter, flyout |
+| 8 | Web UI skeleton: scaling, pages, sign-in |
+| 7 | Service `us20x20d` with WebSocket and PIN |
+| 6 | State, files, scenes |
+| 5 | All parameters via the command line, verified with a test tone |
+| 4 | First command: compressor channel 9 |
+| 3 | Reading meters |
+| 2 | USB access, read-only: status query |
+| 1 | Protocol library without the device |
+| 0 | Packages, udev rule, repository, device back from the VM |
 
-Zu Beginn war eine GTK-Anwendung geplant. Der Wunsch, den Mixer auch vom Tablet aus zu bedienen, führte vor Schritt 1 zur Trennung in Dienst und Web-Oberfläche.
+At the start a GTK application was planned. The wish to operate the mixer from a tablet as well led, before step 1, to the split into service and web UI.
 
-## Erkenntnisse am Gerät
+## Findings at the device
 
-Am echten Gerät wurden 53 von 54 Parametertests bestätigt; die eine Abweichung lag an einer falschen Erwartung, nicht am Gerät.
+On the real device, 53 of 54 parameter tests were confirmed; the one deviation was due to a wrong expectation, not the device.
 
-Gemessen wurde mit einem Testton über eine Kabelschleife von LINE OUT 3 nach LINE IN 9 (`tools/probe_all.py`). Das Werkzeug sendet je einen Parameter und liest den Pegel von Kanal 9 und vom Master zurück.
+Measurements used a test tone through a cable loop from LINE OUT 3 to LINE IN 9 (`tools/probe_all.py`). The tool sends one parameter at a time and reads back the meter of channel 9 and of the master.
 
-**Antworten des Geräts:**
+**Device responses:**
 
-- Antworten kommen aus einer Warteschlange und hinken nach. Ein Element, das bei 64 Bytes abgeschnitten wird, kommt beim nächsten Lesen vollständig.
-- Eine Pegelabfrage liefert alle 20 Kanäle und Master L/R in zwei Lesevorgängen, etwa 36 Runden pro Sekunde.
-- Die Pegelreduktion des Kompressors beantwortet das Gerät nur für die letzte Anfrage einer Runde und nur zuverlässig als eigene Nachricht. Der Dienst fragt deshalb jede zweite Runde reihum einen Kanal mit eingeschaltetem Kompressor ab.
+- Responses come from a queue and lag behind. An element cut off at 64 bytes arrives complete on the next read.
+- A meter query returns all 20 channels and master L/R in two reads, about 36 rounds per second.
+- The device answers the compressor gain reduction only for the last request of a round, and reliably only as a separate message. The service therefore queries, every second round, one channel with the compressor switched on, in rotation.
 
 **Mixer:**
 
-- Der Kanalpegel wird nach EQ und Kompressor, aber vor dem Fader gemessen.
-- Mute schaltet auch die PRE-AUX-Sends stumm.
-- Pan in der Mitte senkt um 3 dB.
-- EQ ±12 dB und Kompressor-Gain stimmen genau.
-- Nur AUX 1 speist den Reverb.
-- Computer-Kanäle auf dem Stereo-Bus: ungerade links, gerade rechts.
+- The channel meter is taken after EQ and compressor, but before the fader.
+- Mute also mutes the PRE AUX sends.
+- Pan at center attenuates by 3 dB.
+- EQ ±12 dB and compressor gain are exact.
+- Only AUX 1 feeds the reverb.
+- Computer channels on the stereo bus: odd left, even right.
 
-**Speichern:**
+**Saving:**
 
-- Ungespeicherte Änderungen gehen beim Ausschalten verloren; das Gerät lädt dann den gespeicherten Stand.
-- Dauerhaft wird ein Stand erst mit „Im Gerät speichern“.
+- Unsaved changes are lost at power-off; the device then loads the saved state.
+- A state only becomes permanent with "Save to device".
 
-## Kanalgruppen
+## Channel groups
 
-Nachbarkanäle lassen sich zu Gruppen verbinden; das ersetzt die LINK-Taste des Kompressors und entstand nach dem Abschluss von Schritt 12.
+Neighboring channels can be linked into groups; this replaces the compressor's LINK button and was added after step 12 was completed.
 
-Das Gerät kennt nur einen Kompressor-Link für feste Paare 1+2, 3+4 usw. Gewünscht war stattdessen, beliebige Nachbarn verbinden zu können, mit gemeinsamen Fadern.
+The device only knows a compressor link for fixed pairs 1+2, 3+4 and so on. What was wanted instead was the ability to link any neighbors, with shared faders.
 
-**Regeln:**
+**Rules:**
 
-- Ein Kreisknopf zwischen zwei Namensfeldern verbindet (grünes +) oder trennt (rotes −). Mehrere Verbindungen ergeben eine Gruppe, etwa 3–5. Kanal 10 und 11 liegen auf verschiedenen Seiten und lassen sich nicht verbinden.
-- **Gekoppelt:** alle Kompressor-Werte, S und M. Bei Paaren 1+2, 3+4 … schaltet der Dienst zusätzlich den echten Kompressor-Link im Gerät ein.
-- **Einzeln:** Ø, EQ, AUX und Pan. Ø bleibt bewusst frei, weil gerade Paare wie Snare oben und unten unterschiedliche Polarität brauchen.
-- **Fader** fahren gemeinsam in dB. Stößt einer oben an +6 dB, bleibt die Gruppe stehen. Rutscht einer unter −∞, merkt sich der Dienst den Abstand.
-- **Einzeln verstellen:** Fader-Kappe 0,5 s halten (sie wird gelb), Alt-Taste mit der Maus, oder der Abgleich-Modus über die Taste ⇅ zwischen den Kanalnummern.
+- A round button between two name fields links (green +) or unlinks (red −). Several links form a group, for example 3–5. Channels 10 and 11 are on different pages and cannot be linked.
+- **Coupled:** all compressor values, S and M. For pairs 1+2, 3+4 … the service additionally switches on the real compressor link in the device.
+- **Individual:** Ø, EQ, AUX and pan. Ø is deliberately left free, because pairs such as snare top and bottom need different polarity.
+- **Faders** move together in dB. If one hits +6 dB at the top, the group stops. If one slides below −∞, the service remembers the offset.
+- **Adjusting individually:** hold the fader cap for 0.5 s (it turns yellow), Alt key with the mouse, or trim mode via the ⇅ button between the channel numbers.
 
-**Iterationen nach Rückmeldungen:**
+**Iterations after feedback:**
 
-1. Ein verschmolzenes Namensfeld wurde vom − verdeckt. Jetzt behält jeder Kanal sein Feld; ein Steg verbindet sie optisch.
-2. Die ⇅-Taste war nicht anklickbar, weil das Nachbarfeld den Klick abfing. Sie sitzt jetzt zwischen den Nummern.
-3. Langes Drücken am Tablet löste das Kontextmenü aus. Das ist jetzt abgeschaltet.
-4. Ein Klappfeld verdeckte den halben Kopplungsknopf. Jetzt kommt nur das Klappfeld selbst nach vorn.
-5. Steg mit 1-Pixel-Lücke und Schattenfuge, gelbe Leiste im Abgleich, abgeschnittener Kreis: behoben.
+1. A merged name field was covered by the −. Now each channel keeps its own field; a bridge connects them visually.
+2. The ⇅ button could not be clicked because the neighboring field caught the click. It now sits between the numbers.
+3. A long press on the tablet triggered the context menu. That is now disabled.
+4. A flyout covered half of the link button. Now only the flyout itself comes to the front.
+5. Bridge with a 1-pixel gap and shadow seam, yellow bar in trim mode, clipped circle: fixed.
 
-Im Zustand ist eine Gruppe der Pfad `link.<n>` (Kanal n mit n+1).
+In the state, a group is the path `link.<n>` (channel n with n+1).
 
-## Tests und Abnahme
+## Tests and acceptance
 
-Alle 51 automatischen Tests laufen ohne Gerät durch, und die Testliste von Schritt 13 ist am echten Gerät vollständig bestanden.
+All 51 automated tests pass without the device, and the test list of step 13 passed completely on the real device.
 
-Die automatischen Tests (`python3 -m unittest discover -s tests`) prüfen Protokoll, Poller, Kommandozeile, Zustand mit Gruppen und den Dienst mit einem Schein-Gerät. Die Dienst-Tests decken unter anderem zwei Clients, PIN, Sperre, Szenen, externe Clock und HTTP ab.
+The automated tests (`python3 -m unittest discover -s tests`) check the protocol, poller, command line, state with groups, and the service with a fake device. The service tests cover, among other things, two clients, PIN, lockout, scenes, external clock and HTTP.
 
-| Test | Ergebnis |
+| Test | Result |
 | --- | --- |
-| Alle Parameter mit Testton | 53 von 54, die Abweichung war eine falsche Erwartung |
-| Ab- und Anstecken | Verbindung kommt nach etwa 2 s von selbst zurück |
-| Betriebsart mit MODE-Taste wechseln | AUDIO I/F, MIXER, MIC PRE erkannt, Routing gesendet |
-| Rechner und Tablet gleichzeitig | Fader laufen mit, Pegel auf beiden |
-| Laufzeit im WLAN | Tablet etwa 11 ms hin und zurück, am Rechner 0,6 ms |
-| Neustart von Dienst und Browser | Zustand und Anmeldung bleiben erhalten |
-| Szenen am echten Gerät | Speichern, Laden, Löschen funktionieren |
-| Dauerlauf 30 min, 2 Clients | CPU 7,9 % eines Kerns, Speicher konstant 68 MB, 19,6 Pegelmeldungen/s je Client, 13 500 Änderungen, 0 Fehler |
+| All parameters with test tone | 53 of 54, the deviation was a wrong expectation |
+| Unplugging and replugging | connection comes back on its own after about 2 s |
+| Changing mode with the MODE button | AUDIO I/F, MIXER, MIC PRE detected, routing sent |
+| Computer and tablet at the same time | faders follow, meters on both |
+| Latency on Wi-Fi | tablet about 11 ms round trip, on the computer 0.6 ms |
+| Restart of service and browser | state and sign-in are retained |
+| Scenes on the real device | save, load, delete work |
+| Soak test 30 min, 2 clients | CPU 7.9 % of one core, memory constant at 68 MB, 19.6 meter messages/s per client, 13,500 changes, 0 errors |
 
-Die Oberfläche konnte während der Entwicklung nicht automatisch angesehen werden, weil Firefox als Snap in der Sandbox nicht headless lief. Jede Darstellung wurde deshalb von Hand am Rechner und am Tablet geprüft.
+The web UI could not be viewed automatically during development, because Firefox as a Snap did not run headless in the sandbox. Every view was therefore checked by hand on the computer and on the tablet.
 
-## Installation und Betrieb
+## Installation and operation
 
-Der Mixer läuft als User-Dienst `us20x20d` und startet mit jeder Anmeldung auf Port 8020.
+The mixer runs as the user service `us20x20d` and starts on port 8020 with every login.
 
-**Installieren und aktualisieren:**
+**Installing and updating:**
 
-1. `mixer/tools/build_deploy.sh` erzeugt den Ordner `deploy/` mit Dienst, Oberfläche, Dienst- und Starter-Datei, Icon, udev-Regel und `install.sh`. Der Ordner steht nicht in git.
-2. `mixer/deploy/install.sh` kopiert das Programm nach `~/.local/share/us20x20-mixer`, richtet Dienst und Starter ein und fragt beim ersten Mal nach der PIN.
+1. `mixer/tools/build_deploy.sh` creates the folder `deploy/` with the service, web UI, service and launcher files, icon, udev rule and `install.sh`. The folder is not in git.
+2. `mixer/deploy/install.sh` copies the program to `~/.local/share/us20x20-mixer`, sets up the service and launcher, and asks for the PIN the first time.
 
-Der Dienst läuft so unabhängig vom Entwicklungsordner. Eine neue Fassung kommt mit denselben zwei Befehlen.
+This way the service runs independently of the development folder. A new version is installed with the same two commands.
 
-| Ort | Inhalt |
+| Location | Contents |
 | --- | --- |
-| `~/.local/share/us20x20-mixer` | installiertes Programm, Stand in `VERSION` |
-| `~/.config/us20x20` | Mixer-Zustand, Szenen, Einstellungen, PIN-Hash, Anmeldungen |
-| `~/.config/systemd/user/us20x20d.service` | Dienst |
-| Menü „TASCAM US-20x20“ | Starter „US-20x20 Mixer“, neben den Treiber-Startern |
+| `~/.local/share/us20x20-mixer` | installed program, version in `VERSION` |
+| `~/.config/us20x20` | mixer state, scenes, settings, PIN hash, sign-ins |
+| `~/.config/systemd/user/us20x20d.service` | service |
+| Menu "TASCAM US-20x20" | launcher "US-20x20 Mixer", next to the driver launchers |
 
-**Bedienung:** am Rechner http://localhost:8020/, am Tablet die Adresse oder den QR-Code auf der Seite Gerät.
+**Usage:** on the computer http://localhost:8020/, on the tablet the address or the QR code on the Device page.
 
-- **Protokoll:** `journalctl --user -u us20x20d -f`
-- **Gerät freigeben:** Für die Kommandozeile oder das Panel in der VM vorher `systemctl --user stop us20x20d`; sonst ist das USB-Gerät belegt.
+- **Log:** `journalctl --user -u us20x20d -f`
+- **Releasing the device:** For the command line or the panel in the VM, first run `systemctl --user stop us20x20d`; otherwise the USB device is busy.
 
-## Regeln während der Entwicklung
+## Rules during development
 
-Das Gerät wird nicht mehr hergestellt und ist schwer zu ersetzen; deshalb galten feste Regeln, die das Programm zum Teil selbst durchsetzt.
+The device is no longer manufactured and is hard to replace; therefore fixed rules applied, some of which the program enforces itself.
 
-| Regel | Umsetzung |
+| Rule | Implementation |
 | --- | --- |
-| Nur dokumentierte Kommandos senden, keine unbekannten Tags, keine Firmware-Funktionen | jede Nachricht wird vor dem Senden vollständig geprüft (`transport.check`) |
-| „Im Gerät speichern“ nur mit Zustimmung | Dienst verlangt `ja:true`, Oberfläche fragt nach |
-| Externe Clock nur mit Zustimmung, danach zurück auf INTERNAL | Dienst verlangt `ja:true`; beim kompletten Schreiben wird nur INTERNAL gesendet |
-| Panel in der VM und eigenes Programm nie gleichzeitig am Gerät | Gerät vor jedem Wechsel per `virsh` umhängen bzw. Dienst stoppen |
-| Vor Tonversuchen LINE OUT 1–2 und PHONES leise | vor jedem Test von Hand zugedreht |
-| Rückkopplung über das Kabel LINE OUT 3 → LINE IN 9 vermeiden | Ausgang 3 bleibt auf Computer 3, auch in der MIXER-Belegung |
-| Die PIN schützt nur vor versehentlichem Zugriff | Dienst nur im Heimnetz, nie im Internet; Sperre nach 5 Fehlversuchen |
-| Fortschritt immer festhalten | Commit nach jedem abgenommenen Schritt, Stand im Implementierungsplan |
+| Send only documented commands, no unknown tags, no firmware functions | every message is fully checked before sending (`transport.check`) |
+| "Save to device" only with consent | service requires `confirm:true`, web UI asks |
+| External clock only with consent, then back to INTERNAL | service requires `confirm:true`; when writing everything, only INTERNAL is sent |
+| Panel in the VM and own program never on the device at the same time | reassign the device via `virsh` or stop the service before every switch |
+| Before sound tests, LINE OUT 1–2 and PHONES turned down | turned down by hand before every test |
+| Avoid feedback through the cable LINE OUT 3 → LINE IN 9 | output 3 stays on computer 3, also in the MIXER assignment |
+| The PIN only protects against accidental access | service only on the home network, never on the internet; lockout after 5 failed attempts |
+| Always record progress | commit after each accepted step, state in the implementation plan |
 
-Der erste selbst gesendete Befehl in Schritt 4 war bewusst harmlos: Kompressor auf Kanal 9 ein und wieder aus, mit einer Person am Gerät.
+The first command sent by the project itself, in step 4, was deliberately harmless: compressor on channel 9 on and off again, with a person at the device.
 
-## Offene Punkte und Ausblick
+## Open items and outlook
 
-Der Mixer ist im Alltag nutzbar; offen sind nur Prüfungen, für die Quellen fehlten, und die Kernel-Variante als Phase 3.
+The mixer is usable day to day; what remains open are only checks for which sources were missing, and the kernel variant as phase 3.
 
-- [ ] Pegel der digitalen Eingänge (COAX, OPTICAL) prüfen; es war keine digitale Quelle vorhanden.
-- [ ] Gemeinsames Regeln beim Kompressor-Link messen; dafür braucht es zwei Eingänge mit verschiedenen Pegeln.
-- [ ] Solo und interne Samplerate im MIXER-Betrieb am Gerät nachprüfen.
+- [ ] Check the meters of the digital inputs (COAX, OPTICAL); no digital source was available.
+- [ ] Measure the shared regulation with the compressor link; this needs two inputs with different levels.
+- [ ] Verify solo and the internal sample rate in MIXER mode at the device.
 
-**Phase 3:** Ein zweites Backend `backend_alsa.py` könnte die Regler über ALSA-Steuerelemente eines Kernel-Mixer-Treibers ansprechen, nach dem Vorbild von `mixer_us16x08.c`. Oberfläche und WebSocket-Protokoll blieben dabei unverändert.
+**Phase 3:** A second backend `backend_alsa.py` could address the controls via ALSA controls of a kernel mixer driver, following the model of `mixer_us16x08.c`. The web UI and the WebSocket protocol would remain unchanged.

@@ -1,106 +1,106 @@
-# Projekt: TASCAM US-20x20 – automatische Protokollanalyse in der Windows-VM
+# Project: TASCAM US-20x20 – automatic protocol analysis in the Windows VM
 
-Ziel: Für jedes Bedienelement des TASCAM Settings Panels festhalten, welche USB-Nachricht es sendet (Element → Request → Werte).
-Aus den Ergebnissen entstehen später unter Linux ein Python-Prototyp (pyusb) und ein Kernel-Mixer-Quirk nach dem Vorbild von `mixer_us16x08.c`.
+Goal: for every control of the TASCAM Settings Panel, record which USB message it sends (control → request → values).
+From the results, a Python prototype (pyusb) and a kernel mixer quirk modeled on `mixer_us16x08.c` will later be built under Linux.
 
-Du arbeitest die Experimente aus `Z:\windows-uebergabe\phase2\capture-plan.md` **selbstständig** ab: Panel per pyautogui bedienen, auf dem Host mitschneiden lassen, dekodieren, Ergebnis eintragen.
+You work through the experiments from `Z:\windows-uebergabe\phase2\capture-plan.md` **on your own**: operate the panel with pyautogui, have the host capture, decode, enter the result.
 
-## Umgebung
+## Environment
 
-- Windows-10-VM `win10-tascam` auf einem Ubuntu-Host. Arbeitsverzeichnis `C:\tascam`, Shell PowerShell oder Git-Bash.
-- `Z:\` ist die Samba-Freigabe des Hosts (`~/tascam-data`). **Nur dort ist etwas sicher gespeichert.** Die VM wird gelegentlich auf einen Snapshot zurückgesetzt, und alles in `C:\` geht dabei verloren.
-- Bildschirm: fest **1600 × 900**, Skalierung 100 %. Das Panel-Fenster ist etwa 1276 × 762 groß. **Die Auflösung nicht ändern.**
-- Das US-20x20 ist per USB durchgereicht. Treiber und Settings Panel V4.00, Firmware **2.00 (Build 0053)**. Details in `Z:\versions.txt`.
-- Werkzeuge: Python 3 mit pyautogui, pillow, pywinauto; Wireshark/tshark (`C:\Program Files\Wireshark\tshark.exe`); Git-Bash.
-- Bildschirmfotos kannst du mit pyautogui speichern und dir mit dem Read-Werkzeug ansehen. Lege sie nach `C:\tascam\screens\`. Vergleichsbilder des Panels liegen in `Z:\tascam-us20x20-originals\*.jpg`.
+- Windows 10 VM `win10-tascam` on an Ubuntu host. Working directory `C:\tascam`, shell PowerShell or Git Bash.
+- `Z:\` is the host's Samba share (`~/tascam-data`). **Only there is anything stored safely.** The VM is occasionally reverted to a snapshot, and everything in `C:\` is lost then.
+- Screen: fixed at **1600 × 900**, scaling 100 %. The panel window is about 1276 × 762. **Do not change the resolution.**
+- The US-20x20 is passed through via USB. Driver and Settings Panel V4.00, firmware **2.00 (Build 0053)**. Details in `Z:\versions.txt`.
+- Tools: Python 3 with pyautogui, pillow, pywinauto; Wireshark/tshark (`C:\Program Files\Wireshark\tshark.exe`); Git Bash.
+- You can save screenshots with pyautogui and look at them with the Read tool. Put them in `C:\tascam\screens\`. Reference images of the panel are in `Z:\tascam-us20x20-originals\*.jpg`.
 
-## Unterlagen
+## Documents
 
-- `Z:\ERKENNTNISSE.md`: Zusammenfassung aller bisherigen Ergebnisse. **Zuerst lesen.**
-- `Z:\windows-uebergabe\phase2\protocol.md`: **Ergebnisdatei**, jede Aussage mit Beleg (Mitschnittname)
-- `Z:\windows-uebergabe\phase2\capture-plan.md`: Experimente, Abhakliste, Notiztabelle
-- `Z:\windows-uebergabe\CLAUDE.md`: Hintergrund der Linux-Arbeit, Vorbild US-16x08
-- `Z:\windows-uebergabe\referenz\`: Handbücher (Reference Manual beschreibt jedes Bedienelement) und `mixer_us16x08.c/.h`
+- `Z:\ERKENNTNISSE.md`: summary of all results so far. **Read first.**
+- `Z:\windows-uebergabe\phase2\protocol.md`: **results file**, every statement with evidence (capture name)
+- `Z:\windows-uebergabe\phase2\capture-plan.md`: experiments, checklist, notes table
+- `Z:\windows-uebergabe\CLAUDE.md`: background of the Linux work, US-16x08 as a model
+- `Z:\windows-uebergabe\referenz\`: manuals (the Reference Manual describes every control) and `mixer_us16x08.c/.h`
 
-## Werkzeuge in `Z:\windows-uebergabe\phase2\`
+## Tools in `Z:\windows-uebergabe\phase2\`
 
-### Mitschnitt anfordern: `capture.py`
+### Request a capture: `capture.py`
 
-Mitgeschnitten wird **auf dem Host** (usbmon), nicht in der VM. Ein Dienst auf dem Host führt Aufträge aus `Z:\auftraege\` aus.
+Capturing happens **on the host** (usbmon), not in the VM. A service on the host runs requests from `Z:\auftraege\`.
 
 ```powershell
 cd Z:\windows-uebergabe\phase2
-python capture.py start 25_ch1_pan_C_L 20     # wartet, bis der Mitschnitt läuft
-#   ... jetzt die EINE Aktion im Panel ausführen ...
-python capture.py warte 25_ch1_pan_C_L        # wartet bis zum Ende, gibt den Pfad aus
+python capture.py start 25_ch1_pan_C_L 20     # waits until the capture is running
+#   ... now perform the ONE action in the panel ...
+python capture.py wait 25_ch1_pan_C_L         # waits until the end, prints the path
 ```
 
-Aus einem eigenen Skript geht das mit `from mitschnitt import start, warte`.
+From your own script use `from capture import start, wait`.
 
-- Die Datei landet in `Z:\windows-uebergabe\mitschnitte\NAME.pcapng`.
-- Namen dürfen nur `A-Z a-z 0-9 _ . + -` enthalten. Ein vorhandener Name wird abgelehnt.
-- Windows sieht neue Dateien auf Z: manchmal erst mit einigen Sekunden Verzug. Die Dauer deshalb großzügig wählen (Aktion + 15 s).
-- Meldet `start` „Keine Antwort vom Host“, läuft der Dienst auf dem Host nicht. Dann den Nutzer bitten, `bash ~/Documents/capture-service.sh` auf dem Host zu starten.
+- The file ends up in `Z:\windows-uebergabe\mitschnitte\NAME.pcapng`.
+- Names may only contain `A-Z a-z 0-9 _ . + -`. An existing name is rejected.
+- Windows sometimes sees new files on Z: only with a delay of a few seconds. So choose a generous duration (action + 15 s).
+- If `start` reports "No answer from the host", the service on the host is not running. Then ask the user to start `bash ~/Documents/capture-service.sh` on the host.
 
-### Dekodieren: `tascam_decoder.py`
+### Decode: `tascam_decoder.py`
 
 ```powershell
-python tascam_decoder.py ..\mitschnitte\NAME.pcapng          # alle OUT-Nachrichten außer Leerlauf
-python tascam_decoder.py ..\mitschnitte\NAME.pcapng --kurz   # je Parameter (Block, Kanal, Tag) alle Werte
-python tascam_decoder.py ..\mitschnitte\NAME.pcapng --in     # zusätzlich IN-Antworten außer Metern
-python tascam_decoder.py A.pcapng --diff B.pcapng            # nur Werte, die in B nicht vorkommen
+python tascam_decoder.py ..\mitschnitte\NAME.pcapng          # all OUT messages except idle
+python tascam_decoder.py ..\mitschnitte\NAME.pcapng --short  # per parameter (block, channel, tag) all values
+python tascam_decoder.py ..\mitschnitte\NAME.pcapng --in     # additionally IN responses except meters
+python tascam_decoder.py A.pcapng --diff B.pcapng            # only values that do not occur in B
 ```
 
-**Selbsttest vor dem ersten Experiment:**
-`python tascam_decoder.py ..\mitschnitte\22_ch1_fader_-inf_+6dB.pcapng --kurz` muss die Zeile `Block 4  Kanal 1  Tag 0x81: 113 Werte, zuletzt 6` ausgeben.
-Danach einen Testmitschnitt anfordern (`python capture.py start test_vm 5`, `python capture.py warte test_vm`) und prüfen, ob er dekodierbar ist.
+**Self-test before the first experiment:**
+`python tascam_decoder.py ..\mitschnitte\22_ch1_fader_-inf_+6dB.pcapng --short` must print the line `Block 4  Channel 1  Tag 0x81: 113 values, last 6`.
+Then request a test capture (`python capture.py start test_vm 5`, `python capture.py wait test_vm`) and check that it can be decoded.
 
-## Was schon bekannt ist (Details in ERKENNTNISSE.md und protocol.md)
+## What is already known (details in ERKENNTNISSE.md and protocol.md)
 
-- Setzen: Vendor-Request `0x40/0x1D/0/0`. Lesen und Meter: `0xC0/0x1E/0/0`, 64 Bytes.
-- Die Nutzdaten sind Elemente aus Tag, Typ und Wert. `61 02 <Block>` und `62 02 <Kanal/Bus>` gelten für die folgenden Elemente.
-- **Fader belegt:** Block 04, Kanal 1–20, Tag 0x81, int8 in dB: +6 … −96, −∞ = 0x81. Unter −60 dB im 4-dB-Raster.
-- Vermutet (Block 04): 0x82 Pan, 0x83 Mute, 0x85 Phase, 0x51–0x55 EQ (0x51 = Band), 0x91–0x97 Kompressor; Block 05 = AUX 1–4, Block 02 = Master?
-- **Offene Frage:** Die Tags 0xd1–0xd4 und 0x47–0x4a werden beim Panelstart direkt nach Kanal 20 gesendet, ohne neues `61/62`. Gehören sie zu Kanal 20 oder sind sie global (Reverb, Master)? Das klären die Experimente 60/61/70.
-- Beim Öffnen schreibt das Panel seinen gespeicherten Zustand komplett ins Gerät.
-- Das Protokoll ist bei Firmware 1.02 und 2.00 gleich.
+- Set: vendor request `0x40/0x1D/0/0`. Read and meters: `0xC0/0x1E/0/0`, 64 bytes.
+- The payload consists of elements of tag, type and value. `61 02 <block>` and `62 02 <channel/bus>` apply to the following elements.
+- **Fader confirmed:** block 04, channel 1–20, tag 0x81, int8 in dB: +6 … −96, −∞ = 0x81. Below −60 dB in a 4 dB grid.
+- Suspected (block 04): 0x82 pan, 0x83 mute, 0x85 phase, 0x51–0x55 EQ (0x51 = band), 0x91–0x97 compressor; block 05 = AUX 1–4, block 02 = master?
+- **Open question:** The tags 0xd1–0xd4 and 0x47–0x4a are sent at panel start directly after channel 20, without a new `61/62`. Do they belong to channel 20 or are they global (reverb, master)? Experiments 60/61/70 will clarify this.
+- When opening, the panel writes its saved state completely into the device.
+- The protocol is the same for firmware 1.02 and 2.00.
 
-## Ablauf je Experiment
+## Procedure per experiment
 
-1. Ein Bildschirmfoto machen und das Bedienelement im Panel finden. Den Ausgangswert notieren.
-2. `start(NAME, DAUER)`, 3 s warten, **genau eine** Änderung per pyautogui (klicken, ziehen, Wert eingeben), 3 s warten, `warte(NAME)`.
-3. Ein Bildschirmfoto nach der Änderung machen und den Endwert im Panel ablesen.
-4. Dekodieren (`--kurz`). Pro Parameter mit **mindestens zwei verschiedenen Zielwerten** mitschneiden (bei Reglern Minimum, Mitte, Maximum), damit Wert und Umrechnung eindeutig sind.
-5. In `protocol.md` eintragen (Tabelle „Parameter“, mit Beleg) und in `capture-plan.md` abhaken, mit einer Zeile in der Notiztabelle.
-6. Das Bedienelement **ohne Mitschnitt** auf den Ausgangswert zurückstellen.
+1. Take a screenshot and find the control in the panel. Note the initial value.
+2. `start(NAME, DURATION)`, wait 3 s, **exactly one** change via pyautogui (click, drag, enter a value), wait 3 s, `wait(NAME)`.
+3. Take a screenshot after the change and read the final value in the panel.
+4. Decode (`--short`). Per parameter, capture with **at least two different target values** (for knobs minimum, center, maximum) so that value and conversion are unambiguous.
+5. Enter it in `protocol.md` (table "Parameters", with evidence) and check it off in `capture-plan.md`, with a line in the notes table.
+6. Reset the control to its initial value **without capturing**.
 
-Dateinamen: `NN_bereich_parameter_von_nach`, z. B. `25_ch1_pan_C_L`. Weitere Mitschnitte zum selben Punkt bekommen eine Endung: `25b_…`.
+File names: `NN_area_parameter_from_to`, e.g. `25_ch1_pan_C_L`. Further captures for the same item get a suffix: `25b_…`.
 
-**Reihenfolge:** zuerst 23–29 und 70 (Kanalzug und Master, wichtig für Direct Monitoring), dann 80–83 (Routing), dann EQ 30–34, Kompressor 40–45, AUX 50–53 und Reverb 60–61.
+**Order:** first 23–29 and 70 (channel strip and master, important for direct monitoring), then 80–83 (routing), then EQ 30–34, compressor 40–45, AUX 50–53 and reverb 60–61.
 
-**Nicht selbst ausführen, sondern den Nutzer fragen:**
-- 10/11: MODE-Taste am Gerät, also ein physischer Eingriff
-- 90: externe Clock (die MODE-LED blinkt dann)
-- 91: Coax-Format
-- 92: Samplerate im Windows-Sound-Dialog (das ist eine Windows-Einstellung)
-- 95/96: Save into the unit und Scene laden
+**Do not perform these yourself, ask the user instead:**
+- 10/11: MODE button on the device, i.e. a physical intervention
+- 90: external clock (the MODE LED then blinks)
+- 91: coax format
+- 92: sample rate in the Windows sound dialog (that is a Windows setting)
+- 95/96: Save into the unit and loading a scene
 
-**Vorher:** Kanal 1 steht noch auf +6 dB. Stell ihn zuerst ohne Mitschnitt auf 0 dB.
+**Beforehand:** Channel 1 is still at +6 dB. First set it to 0 dB without capturing.
 
-## Verboten ohne ausdrückliche Freigabe des Nutzers
+## Forbidden without explicit approval by the user
 
-- Firmware-Update oder -Updater starten, Werksreset
-- „Save into the unit“, Scene speichern, laden oder überschreiben
-- Treiber deinstallieren oder aktualisieren
-- **Eigene USB-Requests an das Gerät senden.** Nur mitschneiden, nicht senden.
-- Windows-Einstellungen ändern (Updates, Energie, Anzeige, Netzwerk, Sound)
-- Clock-Quelle auf eine externe Quelle stellen
+- Firmware update or starting the updater, factory reset
+- "Save into the unit", saving, loading or overwriting a scene
+- Uninstalling or updating the driver
+- **Sending own USB requests to the device.** Only capture, do not send.
+- Changing Windows settings (updates, power, display, network, sound)
+- Setting the clock source to an external source
 
-Wenn ein Klick in einen unerwarteten Dialog führt (Firmware, Speichern, Reset): **nichts bestätigen**, mit Escape oder „Abbrechen“ schließen und den Nutzer informieren.
-Bei physischen Eingriffen (Gerät aus/ein, Tasten, Kabel) den Nutzer fragen und warten.
+If a click leads to an unexpected dialog (firmware, save, reset): **confirm nothing**, close it with Escape or "Cancel" and inform the user.
+For physical interventions (device off/on, buttons, cables) ask the user and wait.
 
-## Arbeitsweise
+## Way of working
 
-- Der Nutzer schreibt Deutsch und erwartet Antworten auf Deutsch.
-- Zwischendurch kurz melden, welches Experiment läuft. Nur fragen, wenn etwas blockiert oder auf der Verbotsliste steht.
-- Ergebnisse immer sofort nach `Z:\` schreiben, nicht erst am Ende.
+- The user writes German and expects answers in German.
+- Report briefly in between which experiment is running. Only ask if something is blocking or is on the forbidden list.
+- Always write results to `Z:\` immediately, not only at the end.

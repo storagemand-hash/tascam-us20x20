@@ -5,7 +5,7 @@
     "Digital.dc.html": {
       "h": 900,
       "is_interactive": true,
-      "title": "Seite 2 – Digital 11–20",
+      "title": "Page 2 – Digital 11–20",
       "w": 1280,
       "x": 0,
       "y": 1020
@@ -13,7 +13,7 @@
     "Digital2.dc.html": {
       "h": 900,
       "is_interactive": true,
-      "title": "B · Seite 2 – Digital 11–20",
+      "title": "B · Page 2 – Digital 11–20",
       "w": 1280,
       "x": 1940,
       "y": 1020
@@ -21,7 +21,7 @@
     "Main.dc.html": {
       "h": 900,
       "is_interactive": true,
-      "title": "Seite 1 – Analog 1–10",
+      "title": "Page 1 – Analog 1–10",
       "w": 1280,
       "x": 0,
       "y": 0
@@ -29,21 +29,21 @@
     "Main2.dc.html": {
       "h": 900,
       "is_interactive": true,
-      "title": "B · Seite 1 – Analog 1–10",
+      "title": "B · Page 1 – Analog 1–10",
       "w": 1280,
       "x": 1940,
       "y": 0
     },
     "Master.dc.html": {
       "h": 852,
-      "title": "Master-Sektion (Baustein)",
+      "title": "Master section (component)",
       "w": 280,
       "x": 1540,
       "y": 0
     },
     "Master2.dc.html": {
       "h": 852,
-      "title": "B · Master-Sektion (Baustein)",
+      "title": "B · Master section (component)",
       "w": 280,
       "x": 3480,
       "y": 0
@@ -51,7 +51,7 @@
     "Device2.dc.html": {
       "h": 900,
       "is_interactive": true,
-      "title": "B · Seite 4 – Gerät",
+      "title": "B · Page 4 – Device",
       "w": 1280,
       "x": 3300,
       "y": 2040
@@ -59,21 +59,21 @@
     "Outputs2.dc.html": {
       "h": 900,
       "is_interactive": true,
-      "title": "B · Seite 3 – Ausgänge",
+      "title": "B · Page 3 – Outputs",
       "w": 1280,
       "x": 1940,
       "y": 2040
     },
     "Strip.dc.html": {
       "h": 852,
-      "title": "Kanalzug (Baustein)",
+      "title": "Channel strip (component)",
       "w": 100,
       "x": 1360,
       "y": 0
     },
     "Strip2.dc.html": {
       "h": 852,
-      "title": "B · Kanalzug (Baustein)",
+      "title": "B · Channel strip (component)",
       "w": 100,
       "x": 3300,
       "y": 0
@@ -95,7 +95,7 @@
     "tA": {
       "kind": "title1",
       "maxW": 1820,
-      "text": "Variante A – dunkel, flach",
+      "text": "Variant A – dark, flat",
       "w": 240,
       "x": 0,
       "y": -300
@@ -103,7 +103,7 @@
     "tB": {
       "kind": "title1",
       "maxW": 1820,
-      "text": "Variante B – Pultfarben, 3D",
+      "text": "Variant B – console colors, 3D",
       "w": 240,
       "x": 1940,
       "y": -300
@@ -122,5 +122,5 @@
     "Device2.dc.html"
   ],
   "pages": [],
-  "title": "US-20x20 Mixer – Entwurf"
+  "title": "US-20x20 Mixer – Draft"
 }

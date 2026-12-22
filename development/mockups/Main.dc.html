@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>US-20x20 Mixer – Seite</title>
+<title>US-20x20 Mixer – Page</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -21,11 +21,11 @@ a{color:#c9cfd8;text-decoration:none}a:hover{color:#ffffff}
       <span style="font-size:18px;font-weight:700;color:#f1f3f6;letter-spacing:.01em">US-20x20</span>
       <span style="font-size:14px;color:#9aa3ae">Mixer</span>
     </div>
-    <nav aria-label="Seiten" style="display:flex;gap:4px">
+    <nav aria-label="Pages" style="display:flex;gap:4px">
       <a href="Main.dc.html" style="padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;background:{{tabA}};color:{{tabAfg}}">Analog 1–10</a>
       <a href="Digital.dc.html" style="padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;background:{{tabD}};color:{{tabDfg}}">Digital 11–20</a>
-      <span style="padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;color:#9aa3ae">Ausgänge</span>
-      <span style="padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;color:#9aa3ae">Gerät</span>
+      <span style="padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;color:#9aa3ae">Outputs</span>
+      <span style="padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;color:#9aa3ae">Device</span>
     </nav>
     <div style="margin-left:auto;display:flex;gap:8px;align-items:center;font-size:12px;font-weight:600">
       <span style="padding:5px 10px;border-radius:999px;background:#23272e;color:#e6e9ee">AUDIO I/F</span>
@@ -68,7 +68,7 @@ class Component extends DCLogic {
       c1.eq = { on: true, lcf: true, hi: [2, 51], hm: [3, 37, 3], lm: [-2, 14, 2], lo: [0, 5] };
       c1.aux = [{ tap: 3, lvl: -10 }, { tap: 2, lvl: 0 }, { tap: 1, lvl: null }, { tap: 1, lvl: null }];
       c1.meter = 0.74; c1.gr = 0.4;
-      ['Vocal', 'Gitarre', '', '', 'Drum L', 'Drum R'].forEach((n, i) => { strips[i].name = n; });
+      ['Vocal', 'Guitar', '', '', 'Drum L', 'Drum R'].forEach((n, i) => { strips[i].name = n; });
       strips[1].pan = -8; strips[1].fader = -5; strips[1].meter = 0.58;
       strips[2].mute = true; strips[2].meter = 0.3;
       strips[4].solo = true; strips[4].comp.on = true; strips[4].comp.ratio = 5; strips[4].comp.gain = 2; strips[4].comp.thr = -12; strips[4].meter = 0.66; strips[4].pan = 6;

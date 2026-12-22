@@ -1,45 +1,45 @@
 #!/usr/bin/env python3
 """
-TASCAM US-20x20: Mitschnitte (.pcapng) dekodieren.
+TASCAM US-20x20: decode captures (.pcapng).
 
-Funktioniert mit Linux-usbmon-Mitschnitten (Host) und Windows-USBPcap-Mitschnitten (VM).
-Braucht tshark (Linux: im PATH; Windows: C:\\Program Files\\Wireshark\\tshark.exe).
+Works with Linux usbmon captures (host) and Windows USBPcap captures (VM).
+Needs tshark (Linux: in PATH; Windows: C:\\Program Files\\Wireshark\\tshark.exe).
 
-Nachrichten an das Gerät (Vendor-Request 0x40/0x1D) bestehen aus Elementen
-Tag, Typ, Wert. Typ 01 = kein Wert (Lesen), 02 = u8, 03 = u16 LE, 04 = u32 LE,
-05 = Text (Längenbyte + ASCII). 61 = Block, 62 = Kanal/Bus.
+Messages to the device (vendor request 0x40/0x1D) consist of elements
+tag, type, value. Type 01 = no value (read), 02 = u8, 03 = u16 LE, 04 = u32 LE,
+05 = text (length byte + ASCII). 61 = block, 62 = channel/bus.
 
-Aufrufe:
-  python tascam_decoder.py DATEI.pcapng              alle OUT-Nachrichten außer Leerlauf, dekodiert
-  python tascam_decoder.py DATEI.pcapng --alle       auch Leerlauf (71 01, Statusabfrage)
-  python tascam_decoder.py DATEI.pcapng --in         zusätzlich IN-Antworten (0x1E) außer Metern
-  python tascam_decoder.py DATEI.pcapng --diff BASIS.pcapng
-                                                     nur (Block, Kanal, Tag) = Wert, die in BASIS
-                                                     nicht vorkommen (z. B. gegen 00_leerlauf)
-  python tascam_decoder.py DATEI.pcapng --kurz       eine Zeile je geänderter Parameter (Block/Kanal/Tag: Werte)
+Usage:
+  python tascam_decoder.py FILE.pcapng               all OUT messages except idle, decoded
+  python tascam_decoder.py FILE.pcapng --all         also idle (71 01, status query)
+  python tascam_decoder.py FILE.pcapng --in          additionally IN responses (0x1E) except meters
+  python tascam_decoder.py FILE.pcapng --diff BASE.pcapng
+                                                     only (block, channel, tag) = value that do not
+                                                     occur in BASE (e.g. against 00_leerlauf)
+  python tascam_decoder.py FILE.pcapng --short       one line per changed parameter (block/channel/tag: values)
 
-Getestet am 21.12.2026 auf usbmon-Mitschnitten (fw102/20, 21, 22).
-Bei USBPcap-Mitschnitten vor dem ersten Gebrauch prüfen, siehe CLAUDE.md "Selbsttest".
+Tested on 2026-12-21 on usbmon captures (fw102/20, 21, 22).
+For USBPcap captures, check before first use, see CLAUDE.md "Self-test".
 """
 import argparse, os, shutil, subprocess, sys
 from collections import OrderedDict, defaultdict
 
-LEERLAUF = {"7101", "310118011a011b017101c101"}
+IDLE = {"7101", "310118011a011b017101c101"}
 STATUS_TAGS = {0x71, 0x31, 0x18, 0x1a, 0x1b, 0xc1}
 
 
-def tshark_pfad():
+def tshark_path():
     p = shutil.which("tshark")
     if p:
         return p
     for k in (r"C:\Program Files\Wireshark\tshark.exe", r"C:\Program Files (x86)\Wireshark\tshark.exe"):
         if os.path.exists(k):
             return k
-    sys.exit("tshark nicht gefunden")
+    sys.exit("tshark not found")
 
 
 def parse(b):
-    """Elemente (tag, typ, wert) aus Bytes; None, wenn das kein gültiges TASCAM-Format ist."""
+    """Elements (tag, type, value) from bytes; None if this is not a valid TASCAM format."""
     i, out = 0, []
     while i < len(b):
         if i + 1 >= len(b):
@@ -64,23 +64,23 @@ def parse(b):
     return out
 
 
-def pakete(datei, richtung):
-    """(zeit, hex) aller Nutzdaten in Richtung 0 = OUT oder 1 = IN, die als TASCAM-Format lesbar sind."""
-    felder = ["frame.time_relative", "usb.data_fragment", "usb.control.Response"]
-    cmd = [tshark_pfad(), "-r", datei, "-Y",
-           f"usb.endpoint_address.direction=={richtung} && (usb.data_fragment || usb.control.Response)",
-           "-T", "fields", "-E", "separator=\t"] + sum([["-e", f] for f in felder], [])
+def packets(file, direction):
+    """(time, hex) of all payloads in direction 0 = OUT or 1 = IN that are readable as TASCAM format."""
+    fields = ["frame.time_relative", "usb.data_fragment", "usb.control.Response"]
+    cmd = [tshark_path(), "-r", file, "-Y",
+           f"usb.endpoint_address.direction=={direction} && (usb.data_fragment || usb.control.Response)",
+           "-T", "fields", "-E", "separator=\t"] + sum([["-e", f] for f in fields], [])
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit(r.stderr)
-    for zeile in r.stdout.splitlines():
-        teile = zeile.split("\t")
-        t = float(teile[0])
-        h = next((x for x in teile[1:] if x), "").replace(":", "")
+    for line in r.stdout.splitlines():
+        parts = line.split("\t")
+        t = float(parts[0])
+        h = next((x for x in parts[1:] if x), "").replace(":", "")
         if not h:
             continue
         b = bytes.fromhex(h)
-        if richtung == 1:
+        if direction == 1:
             if b[:4] != b"\xa1\x03\x01\x00":
                 continue
             b = b[4:]
@@ -91,26 +91,26 @@ def pakete(datei, richtung):
 
 
 def fmt(e):
-    teile = []
+    parts = []
     for tag, typ, v in e:
         if v is None:
-            teile.append(f"{tag:02x}?")
+            parts.append(f"{tag:02x}?")
         elif isinstance(v, str):
-            teile.append(f"{tag:02x}={v!r}")
+            parts.append(f"{tag:02x}={v!r}")
         else:
             s = f"{tag:02x}={v:#04x}"
             if typ == 2 and v > 127:
                 s += f"({v - 256})"
             elif typ == 2:
                 s += f"({v})"
-            teile.append(s)
-    return " ".join(teile)
+            parts.append(s)
+    return " ".join(parts)
 
 
-def zustaende(datei):
-    """(Block, Kanal, Tag) -> Liste der geschriebenen Werte, in Reihenfolge."""
+def states(file):
+    """(block, channel, tag) -> list of the written values, in order."""
     d = defaultdict(list)
-    for _, _, e in pakete(datei, 0):
+    for _, _, e in packets(file, 0):
         blk = ch = None
         for tag, typ, v in e:
             if tag == 0x61:
@@ -126,34 +126,34 @@ def zustaende(datei):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("datei")
-    ap.add_argument("--alle", action="store_true")
-    ap.add_argument("--in", dest="ein", action="store_true")
+    ap.add_argument("file")
+    ap.add_argument("--all", action="store_true")
+    ap.add_argument("--in", dest="incoming", action="store_true")
     ap.add_argument("--diff")
-    ap.add_argument("--kurz", action="store_true")
+    ap.add_argument("--short", action="store_true")
     a = ap.parse_args()
 
-    if a.diff or a.kurz:
-        neu = zustaende(a.datei)
-        alt = zustaende(a.diff) if a.diff else {}
-        for k, werte in neu.items():
-            if a.diff and set(werte) <= set(alt.get(k, [])):
+    if a.diff or a.short:
+        new = states(a.file)
+        old = states(a.diff) if a.diff else {}
+        for k, values in new.items():
+            if a.diff and set(values) <= set(old.get(k, [])):
                 continue
             blk, ch, tag = k
-            w = [x if isinstance(x, str) else (x - 256 if x > 127 else x) for x in werte]
-            print(f"Block {blk}  Kanal {ch}  Tag 0x{tag:02x}: {len(w)} Werte, zuletzt {w[-1]}  | {w[:40]}")
+            w = [x if isinstance(x, str) else (x - 256 if x > 127 else x) for x in values]
+            print(f"Block {blk}  Channel {ch}  Tag 0x{tag:02x}: {len(w)} values, last {w[-1]}  | {w[:40]}")
         return
 
-    for t, h, e in pakete(a.datei, 0):
-        if not a.alle and h in LEERLAUF:
+    for t, h, e in packets(a.file, 0):
+        if not a.all and h in IDLE:
             continue
-        sichtbar = e if a.alle else [x for x in e if x[0] not in STATUS_TAGS]
-        if sichtbar:
-            print(f"OUT {t:8.3f}  {fmt(sichtbar)}")
-    if a.ein:
-        for t, h, e in pakete(a.datei, 1):
-            ohne_meter = [x for x in e if x[0] not in (0x61, 0x62, 0x72)]
-            if ohne_meter:
+        visible = e if a.all else [x for x in e if x[0] not in STATUS_TAGS]
+        if visible:
+            print(f"OUT {t:8.3f}  {fmt(visible)}")
+    if a.incoming:
+        for t, h, e in packets(a.file, 1):
+            without_meters = [x for x in e if x[0] not in (0x61, 0x62, 0x72)]
+            if without_meters:
                 print(f"IN  {t:8.3f}  {fmt(e)}")
 
 

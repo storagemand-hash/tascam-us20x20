@@ -1,148 +1,148 @@
-# TASCAM US-20x20 unter Linux: Treiber-Patches bauen und laden
+# TASCAM US-20x20 on Linux: building and loading the driver patches
 
-Diese Anleitung bringt das TASCAM US-20x20 auf einem Ubuntu-Rechner mit Secure Boot zuverlässig zum Laufen.
-Dazu wird der Linux-Audiotreiber `snd-usb-audio` mit drei kleinen Änderungen gebaut, signiert und geladen.
+This guide gets the TASCAM US-20x20 running reliably on an Ubuntu machine with Secure Boot.
+To do this, the Linux audio driver `snd-usb-audio` is built with three small changes, signed and loaded.
 
-Getestet am 19.12.2026:
+Tested on 2026-12-19:
 
-| Komponente | Version |
+| Component | Version |
 |---|---|
-| Rechner | ThinkPad T470s |
-| System | Ubuntu, Kernel `7.0.0-48-generic` (gcc 15.2) |
-| Secure Boot | an |
-| Anschluss | USB 3.0, zusätzlich geprüft an USB 2.0 (über Hub, High Speed) |
-| Gerät | USB-ID `0644:8053`, Mode-Taste auf „AUDIO I/F“ (nur in diesem Modus tauscht es Audio mit dem Computer aus) |
+| Computer | ThinkPad T470s |
+| System | Ubuntu, kernel `7.0.0-48-generic` (gcc 15.2) |
+| Secure Boot | on |
+| Connection | USB 3.0, additionally checked on USB 2.0 (via hub, High Speed) |
+| Device | USB ID `0644:8053`, MODE button set to "AUDIO I/F" (only in this mode does it exchange audio with the computer) |
 
-Der DSP-Mixer des Geräts (EQ, Kompressor, Routing) ist damit **nicht** steuerbar. Es geht nur um Audio-Ein- und -Ausgabe.
+This does **not** make the device's DSP mixer (EQ, compressor, routing) controllable. It is only about audio input and output.
 
-Dateien im Ordner `driver/` des Repositorys:
+Files in the `driver/` folder of the repository:
 
-| Datei | Inhalt |
+| File | Content |
 |---|---|
-| `README.md` | Kurzanleitung für die Nutzung |
-| `setup.sh` | richtet alles auf einmal ein: Pakete, Secure-Boot-Schlüssel, Startmenü, Bauen und Laden (Abschnitte 2–4) |
-| `load-driver.sh` | lädt den gepatchten Treiber vor der Nutzung, baut ihn nach einem Kernel-Update selbst neu (Abschnitt 4) |
-| `unload-driver.sh` | zurück zum Ubuntu-Treiber (Abschnitt 4) |
-| `build/build.sh` | holt den Kernel-Quellcode aus dem Ubuntu-Paket `linux-source`, patcht, baut und signiert (Abschnitt 3) |
-| `build/setup-mok.sh` | Secure-Boot-Schlüssel anlegen und eintragen (Abschnitt 2.3) |
-| `build/patches/` | die beiden Treiber-Patches, **maßgebliche Fassung** |
-| `desktop/`, `icons/` | Startmenü-Gruppe „TASCAM US-20x20“ mit „Treiber laden“ und „Treiber entladen“ |
-| `tests/pw-test.sh`, `tests/jack-test.sh` | automatische Tests für PipeWire und JACK (Abschnitte 5.3/5.4) |
-| `logs/` | entsteht beim Ausführen: Protokolle von Einrichten, Bauen, Laden, Entladen und Tests (nicht in git) |
+| `README.md` | short guide for everyday use |
+| `setup.sh` | sets up everything at once: packages, Secure Boot key, application menu, build and load (sections 2–4) |
+| `load-driver.sh` | loads the patched driver before use, rebuilds it by itself after a kernel update (section 4) |
+| `unload-driver.sh` | back to the Ubuntu driver (section 4) |
+| `build/build.sh` | gets the kernel source from the Ubuntu package `linux-source`, patches, builds and signs (section 3) |
+| `build/setup-mok.sh` | creates and enrolls the Secure Boot key (section 2.3) |
+| `build/patches/` | the two driver patches, **authoritative version** |
+| `desktop/`, `icons/` | application menu group "TASCAM US-20x20" with "Load driver" and "Unload driver" |
+| `tests/pw-test.sh`, `tests/jack-test.sh` | automatic tests for PipeWire and JACK (sections 5.3/5.4) |
+| `logs/` | created when running: logs of setup, build, load, unload and tests (not in git) |
 
-Sollverhalten laut Handbuch und USB-Deskriptoren stehen in `../background/device/`.
+The expected behavior according to the manual and the USB descriptors is in `../background/device/`.
 
 
 ---
 
-## 1. Was ohne Patch nicht funktioniert
+## 1. What does not work without the patch
 
-Der Standardtreiber erkennt das Gerät mit 20 Ein- und 20 Ausgängen (24 Bit, 44,1 bis 192 kHz). Zwei Dinge gehen aber schief:
+The standard driver detects the device with 20 inputs and 20 outputs (24 bit, 44.1 to 192 kHz). But two things go wrong:
 
-1. **Hohe Sampleraten mit 20 Kanälen:** Das Gerät meldet, dass 20 Kanäle auch bei 176,4 und 192 kHz gehen. Tatsächlich schafft es dort nur 12 Kanäle.
-   Mit 20 Kanälen ist die Wiedergabe gestört, und die Aufnahme bricht ab.
-   Der Grund ist die Paketgröße: Pro 125 µs darf ein Audiopaket höchstens 1024 Bytes groß sein.
-   20 Kanäle × 3 Bytes × 24 Samples bei 192 kHz wären 1440 Bytes.
-2. **Aufnahme ohne Wiedergabe:** Das Gerät liefert nur Aufnahmedaten, solange gleichzeitig eine Wiedergabe läuft.
-   Eine reine Aufnahme (`arecord`) bricht nach einigen Sekunden mit `Input/output error` ab.
+1. **High sample rates with 20 channels:** The device reports that 20 channels also work at 176.4 and 192 kHz. In fact it only manages 12 channels there.
+   With 20 channels, playback is distorted and capture stalls.
+   The reason is the packet size: per 125 µs an audio packet may be at most 1024 bytes.
+   20 channels × 3 bytes × 24 samples at 192 kHz would be 1440 bytes.
+2. **Capture without playback:** The device only delivers capture data while playback is running at the same time.
+   A capture on its own (`arecord`) aborts after a few seconds with `Input/output error`.
 
-Die Patches beheben beide Punkte. Dazu kommt eine allgemeine Korrektur im Treiber, ohne die eine Wiedergabe mit anderer Kanalzahl nicht zu einer laufenden Aufnahme dazukommen kann.
+The patches fix both points. In addition there is a general fix in the driver; without it, a playback with a different channel count cannot join a running capture.
 
-| Patch | Datei im Kernel | Wirkung |
+| Patch | File in the kernel | Effect |
 |---|---|---|
-| `0001-ALSA-usb-audio-TASCAM-US-20x20-quirks.diff` | `sound/usb/format.c` | 20 Kanäle nur bis 96 kHz anbieten, darüber automatisch 12 Kanäle |
-| | `sound/usb/implicit.c` | Bei jeder Aufnahme läuft die Wiedergabe-Verbindung zum Gerät mit und sendet Stille |
-| `0002-ALSA-usb-audio-restrict-channels-to-altset-of-shared-EP.diff` | `sound/usb/pcm.c` | Kommt eine Wiedergabe zu einer laufenden Aufnahme dazu (oder umgekehrt), bietet der Treiber nur noch die passende Kanalzahl an. So kann `plughw`/PipeWire umrechnen, statt abzubrechen. |
+| `0001-ALSA-usb-audio-TASCAM-US-20x20-quirks.diff` | `sound/usb/format.c` | offer 20 channels only up to 96 kHz, above that automatically 12 channels |
+| | `sound/usb/implicit.c` | with every capture, the playback connection to the device runs along and sends silence |
+| `0002-ALSA-usb-audio-restrict-channels-to-altset-of-shared-EP.diff` | `sound/usb/pcm.c` | When a playback joins a running capture (or vice versa), the driver only offers the matching channel count. This lets `plughw`/PipeWire convert instead of aborting. |
 
-Die Patch-Dateien liegen im Projektordner unter `driver/build/patches/`. Ihr Inhalt steht zusätzlich im Anhang.
+The patch files are in the project folder under `driver/build/patches/`. Their content is also listed in the appendix.
 
 ---
 
-## Schnellweg: alles mit einem Skript
+## Quick way: everything with one script
 
-Die Abschnitte 2 bis 4 erledigt ein Skript, das man beliebig oft ausführen kann. Erledigte Schritte überspringt es:
+Sections 2 to 4 are handled by a script that can be run as often as you like. It skips steps that are already done:
 
 ```bash
 bash driver/setup.sh
 ```
 
-1. Es installiert fehlende Pakete, fragt aber vorher.
-2. Ist Secure Boot an und noch kein Schlüssel eingetragen, richtet es ihn ein (`driver/setup-mok.sh`).
-   Danach neu starten, im blauen MOK-Bildschirm bestätigen (Abschnitt 2.3) und `setup.sh` noch einmal ausführen.
-3. Es legt die Startmenü-Gruppe **„TASCAM US-20x20“** an, mit den Einträgen „US-20x20: Treiber laden“ und „US-20x20: Treiber entladen“.
-4. Es baut und lädt den Treiber.
+1. It installs missing packages, but asks first.
+2. If Secure Boot is on and no key is enrolled yet, it sets one up (`driver/build/setup-mok.sh`).
+   Then reboot, confirm in the blue MOK screen (section 2.3) and run `setup.sh` once more.
+3. It creates the application menu group **"TASCAM US-20x20"** with the entries "US-20x20: Load driver" and "US-20x20: Unload driver".
+4. It builds and loads the driver.
 
-Danach reicht vor jeder Nutzung der Startmenü-Eintrag „US-20x20: Treiber laden“ oder `bash driver/load-driver.sh`.
-Protokolle stehen in `driver/logs/`.
+After that, before each use, the application menu entry "US-20x20: Load driver" or `bash driver/load-driver.sh` is enough.
+Logs are in `driver/logs/`.
 
-Die folgenden Abschnitte beschreiben dieselben Schritte von Hand, zum Nachvollziehen oder bei Problemen.
+The following sections describe the same steps by hand, to follow along or when there are problems.
 
 ---
 
-## 2. Vorbereitung
+## 2. Preparation
 
-### 2.1 Compiler-Version des Kernels ermitteln
+### 2.1 Find the kernel's compiler version
 
 ```bash
 cat /proc/version
 ```
 
-In der Ausgabe steht die gcc-Version, mit der der Kernel gebaut wurde, z. B. `x86_64-linux-gnu-gcc (Ubuntu 15.2.0-…) 15.2.0`.
-Genau diese Version muss installiert sein (hier `gcc-15`):
+The output shows the gcc version the kernel was built with, e.g. `x86_64-linux-gnu-gcc (Ubuntu 15.2.0-…) 15.2.0`.
+Exactly this version must be installed (here `gcc-15`):
 
 ```bash
 x86_64-linux-gnu-gcc-15 --version
 ```
 
-### 2.2 Pakete installieren
+### 2.2 Install packages
 
 ```bash
-KV=$(uname -r | cut -d- -f1)      # z. B. 7.0.0
+KV=$(uname -r | cut -d- -f1)      # e.g. 7.0.0
 sudo apt update
 sudo apt install -y build-essential gcc-15 linux-headers-$(uname -r) linux-source-$KV mokutil shim-signed
 ```
 
-Findet apt `linux-source-$KV` nicht, zeigt `apt search linux-source` den richtigen Paketnamen.
+If apt does not find `linux-source-$KV`, `apt search linux-source` shows the right package name.
 
-Gebaut wird aus dem Ubuntu-Quellcode, nicht aus dem Original-Linux. So passt das Modul genau zum laufenden Kernel.
+The build uses the Ubuntu source code, not upstream Linux. That way the module matches the running kernel exactly.
 
-### 2.3 Secure-Boot-Schlüssel (MOK) einrichten – einmalig
+### 2.3 Set up the Secure Boot key (MOK) – once
 
-Bei aktivem Secure Boot lädt der Kernel nur signierte Module. Dafür braucht es einen eigenen Schlüssel (Machine Owner Key).
-Das Skript `driver/build/setup-mok.sh` erledigt die folgenden Schritte. Es legt den Schlüssel bei Bedarf an und merkt ihn vor, danach Neustart und Bestätigung wie unten.
-Nach dem Neustart das Skript noch einmal ausführen, es meldet dann „eingetragen“.
+With Secure Boot active, the kernel only loads signed modules. This requires a key of your own (Machine Owner Key).
+The script `driver/build/setup-mok.sh` does the following steps. It creates the key if needed and queues it for enrollment, then reboot and confirm as below.
+After the reboot, run the script once more; it then reports "enrolled".
 
 ```bash
-mokutil --sb-state                                        # "SecureBoot enabled"? Dann diesen Abschnitt ausführen
-sudo update-secureboot-policy --new-key                   # legt /var/lib/shim-signed/mok/MOK.der und MOK.priv an
-sudo ls -la /var/lib/shim-signed/mok/                     # beide Dateien müssen da sein
-sudo mokutil --import /var/lib/shim-signed/mok/MOK.der    # fragt nach einem Einmal-Passwort
+mokutil --sb-state                                        # "SecureBoot enabled"? Then do this section
+sudo update-secureboot-policy --new-key                   # creates /var/lib/shim-signed/mok/MOK.der and MOK.priv
+sudo ls -la /var/lib/shim-signed/mok/                     # both files must be there
+sudo mokutil --import /var/lib/shim-signed/mok/MOK.der    # asks for a one-time password
 sudo reboot
 ```
 
-Beim Neustart erscheint ein blauer Bildschirm (**MOK Manager**). Er wartet nur kurz, also gleich eine Taste drücken. Dann:
-**Enroll MOK → Continue → Yes →** Passwort eingeben **→ Reboot**.
+During the reboot a blue screen appears (**MOK Manager**). It waits only briefly, so press a key right away. Then:
+**Enroll MOK → Continue → Yes →** enter the password **→ Reboot**.
 
-Nach dem Neustart prüfen:
+After the reboot, check:
 
 ```bash
-sudo mokutil --test-key /var/lib/shim-signed/mok/MOK.der  # erwartet: "is already enrolled"
+sudo mokutil --test-key /var/lib/shim-signed/mok/MOK.der  # expected: "is already enrolled"
 ```
 
-Hinweise:
+Notes:
 
-- `update-secureboot-policy --enroll-key` ist hier ungeeignet. Ohne installierte DKMS-Module tut es nichts.
-- Mit diesem Schlüssel signierte Module lädt der Kernel ohne Rückfrage. `MOK.priv` gehört nur root und darf den Rechner nicht verlassen.
+- `update-secureboot-policy --enroll-key` is not suitable here. Without installed DKMS modules it does nothing.
+- The kernel loads modules signed with this key without asking. `MOK.priv` belongs to root only and must not leave the machine.
 
 ---
 
-## 3. Treiber bauen
+## 3. Build the driver
 
-**Mit Skript:** `bash driver/build/build.sh` führt alle Schritte dieses Abschnitts aus. Es packt die Quelle frisch aus,
-wendet die Patches aus `driver/build/patches/` an, baut und signiert. Das Protokoll steht in `driver/logs/bauen.log`. Vorher prüft es, ob Header und Ubuntu-Quellpaket
-zum laufenden Kernel passen. Normalerweise muss man es nicht selbst aufrufen, `load-driver.sh` tut das bei Bedarf.
+**With the script:** `bash driver/build/build.sh` performs all steps of this section. It unpacks the source fresh,
+applies the patches from `driver/build/patches/`, builds and signs. The log is in `driver/logs/build.log`. Beforehand it checks whether the headers and the Ubuntu source package
+match the running kernel. Normally you do not need to call it yourself; `load-driver.sh` does that when needed.
 
-### 3.1 Quellcode auspacken und Patches anwenden
+### 3.1 Unpack the source and apply the patches
 
 ```bash
 KV=$(uname -r | cut -d- -f1)
@@ -150,17 +150,17 @@ mkdir -p ~/us20x20-build && cd ~/us20x20-build
 tar xjf /usr/src/linux-source-$KV/linux-source-$KV.tar.bz2 --wildcards '*/sound/usb/*'
 cd linux-source-$KV
 
-P=driver/build/patches     # Ordner mit den beiden .diff-Dateien
+P=driver/build/patches     # folder with the two .diff files
 patch -p1 < $P/0001-ALSA-usb-audio-TASCAM-US-20x20-quirks.diff
 patch -p1 < $P/0002-ALSA-usb-audio-restrict-channels-to-altset-of-shared-EP.diff
 ```
 
-`patch` muss drei Dateien melden: `format.c`, `implicit.c` und `pcm.c`.
+`patch` must report three files: `format.c`, `implicit.c` and `pcm.c`.
 
-- Meldungen wie „offset“ oder „fuzz“ sind unkritisch.
-- „FAILED“ bedeutet, dass der Ubuntu-Quellcode an dieser Stelle abweicht. Dann muss der Patch angepasst werden.
+- Messages like "offset" or "fuzz" are harmless.
+- "FAILED" means that the Ubuntu source differs at this point. Then the patch has to be adapted.
 
-### 3.2 Bauen
+### 3.2 Build
 
 ```bash
 cd ~/us20x20-build/linux-source-$KV
@@ -168,124 +168,124 @@ make -C /lib/modules/$(uname -r)/build M=$PWD/sound/usb modules -j$(nproc)
 ls -la sound/usb/snd-usb-audio.ko sound/usb/snd-usbmidi-lib.ko
 ```
 
-Meldungen wie „Skipping BTF generation … unavailability of vmlinux“ sind harmlos.
-Es entstehen auch Module für andere USB-Audiogeräte. Gebraucht werden nur die beiden oben gelisteten.
+Messages like "Skipping BTF generation … unavailability of vmlinux" are harmless.
+Modules for other USB audio devices are built as well. Only the two listed above are needed.
 
-### 3.3 Signieren
+### 3.3 Sign
 
-Nach jedem Build wiederholen:
+Repeat after every build:
 
 ```bash
 for k in sound/usb/snd-usb-audio.ko sound/usb/snd-usbmidi-lib.ko; do
   sudo /usr/src/linux-headers-$(uname -r)/scripts/sign-file sha512 \
        /var/lib/shim-signed/mok/MOK.priv /var/lib/shim-signed/mok/MOK.der $k
 done
-modinfo -F signer sound/usb/snd-usb-audio.ko    # erwartet: "<Rechnername> Secure Boot Module Signature key"
+modinfo -F signer sound/usb/snd-usb-audio.ko    # expected: "<hostname> Secure Boot Module Signature key"
 ```
 
 ---
 
-## 4. Treiber laden
+## 4. Load the driver
 
-Der Tausch gilt bis zum nächsten Neustart. Danach läuft wieder der normale Treiber.
+The swap lasts until the next reboot. After that the normal driver runs again.
 
 ```bash
 cd ~/us20x20-build/linux-source-$KV
 
-# PipeWire hält die Soundkarte offen, deshalb anhalten
+# PipeWire keeps the sound card open, so stop it
 systemctl --user stop pipewire.socket pipewire-pulse.socket pipewire pipewire-pulse wireplumber
 
-# Normalen Treiber entladen
+# Unload the normal driver
 sudo modprobe -r snd_usb_audio
-lsmod | grep snd_usb                          # muss leer sein
+lsmod | grep snd_usb                          # must be empty
 
-# Abhängigkeiten laden (außer snd-usbmidi-lib, das kommt aus dem eigenen Build)
+# Load dependencies (except snd-usbmidi-lib, which comes from our own build)
 for m in $(modinfo -F depends sound/usb/snd-usb-audio.ko sound/usb/snd-usbmidi-lib.ko | tr ',' ' '); do
   case $m in snd-usbmidi-lib|snd_usbmidi_lib) ;; *) sudo modprobe $m ;; esac
 done
 
-# Eigene Module laden
+# Load our own modules
 sudo insmod sound/usb/snd-usbmidi-lib.ko
 sudo insmod sound/usb/snd-usb-audio.ko
 
-# PipeWire wieder starten
+# Start PipeWire again
 systemctl --user start pipewire.socket pipewire-pulse.socket wireplumber
 ```
 
-„Key was rejected by service“ beim `insmod` heißt: Die Signatur wird nicht akzeptiert. Dann Abschnitt 2.3 und 3.3 prüfen.
+"Key was rejected by service" on `insmod` means: the signature is not accepted. Then check sections 2.3 and 3.3.
 
-**Kurzweg vor der Nutzung:** Der Startmenü-Eintrag **„US-20x20: Treiber laden“** oder das Skript `driver/load-driver.sh` erledigt alle Schritte dieses Abschnitts.
-Das Protokoll steht in `driver/logs/treiber.log`.
+**Short way before use:** The application menu entry **"US-20x20: Load driver"** or the script `driver/load-driver.sh` performs all steps of this section.
+The log is in `driver/logs/driver.log`.
 
 ```bash
-bash driver/load-driver.sh       # -f: auch neu laden, wenn schon geladen; -b: neu bauen erzwingen
+bash driver/load-driver.sh       # -f: reload even if already loaded; -b: force rebuild
 ```
 
-- Passt kein Build zum laufenden Kernel (erster Start oder **nach einem Kernel-Update**), ruft es zuerst `build.sh` auf (1–2 Minuten, sudo zum Signieren).
-- Danach kontrolliert es, ob der Quirk wirkt und PipeWire das Gerät sieht.
-- Welcher Treiber läuft, erkennt es an `/sys/module/snd_usb_audio/srcversion`. Ein anderer selbst gebauter Treiber, z. B. der für das
-  Eleven Rack aus dem Nachbarprojekt, wird also korrekt ersetzt und nicht für den eigenen gehalten.
+- If no build matches the running kernel (first start or **after a kernel update**), it first calls `build.sh` (1–2 minutes, sudo for signing).
+- Afterwards it checks whether the quirk is active and PipeWire sees the device.
+- It recognizes which driver is running by `/sys/module/snd_usb_audio/srcversion`. Another self-built driver, e.g. the one for the
+  Eleven Rack from the neighboring project, is therefore replaced correctly and not mistaken for this one.
 
-**Nur ein Gerät zur Zeit:** Das Eleven Rack hat einen eigenen, getrennten Treiber-Build (Projekt `eleven-rack/`, dort `load-driver.sh`).
-Es gibt aber nur ein `snd-usb-audio`. Geladen ist also immer nur einer der beiden, und man lädt vor der Nutzung den passenden.
+**Only one device at a time:** The Eleven Rack has its own, separate driver build (project `eleven-rack/`, there `load-driver.sh`).
+But there is only one `snd-usb-audio`. So only one of the two is loaded at any time, and you load the matching one before use.
 
-### Zurück zum normalen Treiber
+### Back to the normal driver
 
-Startmenü-Eintrag **„US-20x20: Treiber entladen“** oder:
+Application menu entry **"US-20x20: Unload driver"** or:
 
 ```bash
 bash driver/unload-driver.sh
 ```
 
-Von Hand: `sudo rmmod snd_usb_audio snd_usbmidi_lib && sudo modprobe snd_usb_audio` (PipeWire vorher anhalten). Ein Neustart erledigt das ebenfalls.
+By hand: `sudo rmmod snd_usb_audio snd_usbmidi_lib && sudo modprobe snd_usb_audio` (stop PipeWire first). A reboot does the same.
 
 ---
 
-## 5. Prüfen
+## 5. Checks
 
-### 5.1 Läuft der eigene Treiber?
+### 5.1 Is our own driver running?
 
 ```bash
-cat /sys/module/snd_usb_audio/taint             # "O" = selbst gebautes, signiertes Modul
-cat /proc/asound/cards                          # US20x20 als Karte, hier Nr. 1
+cat /sys/module/snd_usb_audio/taint             # "O" = self-built, signed module
+cat /proc/asound/cards                          # US20x20 as a card, here no. 1
 grep -A8 "Altset 1" /proc/asound/card1/stream0 | grep Rates
 ```
 
-Erwartet ist zweimal `Rates: 44100, 48000, 88200, 96000`, ohne 176400 und 192000.
+Expected is `Rates: 44100, 48000, 88200, 96000` twice, without 176400 and 192000.
 
-### 5.2 Funktionstests
+### 5.2 Functional tests
 
-Vorher muss an der Mode-Taste **AUDIO I/F** leuchten. In MIC PRE und MIXER ist die Aufnahme exakt still, und die Wiedergabe kommt nicht an (Sollverhalten).
+Beforehand, **AUDIO I/F** must be lit at the MODE button. In MIC PRE and MIXER, capture is exactly silent and playback does not arrive (expected behavior).
 
-Die Kartennummer `1` gegebenenfalls anpassen.
-Brechen Befehle mit „Device or resource busy“ ab, PipeWire vorher anhalten (siehe Abschnitt 4).
+Adjust the card number `1` if needed.
+If commands abort with "Device or resource busy", stop PipeWire first (see section 4).
 
 ```bash
-# Nur Aufnahme, ohne laufende Wiedergabe (war vorher "Input/output error")
+# Capture only, without running playback (previously "Input/output error")
 arecord -D hw:1 -c 20 -r 48000  -f S24_3LE -d 5 a48.wav
 arecord -D hw:1 -c 20 -r 96000  -f S24_3LE -d 5 a96.wav
 arecord -D hw:1 -c 12 -r 192000 -f S24_3LE -d 5 a192.wav
 
-# 20 Kanäle bei 192 kHz werden jetzt auf 96 kHz zurückgestuft (Warnung "rate is not accurate")
+# 20 channels at 192 kHz are now downgraded to 96 kHz (warning "rate is not accurate")
 arecord -D hw:1 -c 20 -r 192000 -f S24_3LE -d 1 x.wav
 
-# Wiedergabe: Rauschen auf Ausgang 1 bzw. 2 (an PHONES 1 hörbar; Lautstärke vorher runter!)
+# Playback: noise on output 1 or 2 (audible on PHONES 1; turn the volume down first!)
 speaker-test -D hw:1 -c 20 -r 48000  -F S24_3LE -t pink -l 1 -s 1
 speaker-test -D hw:1 -c 12 -r 192000 -F S24_3LE -t pink -l 1 -s 2
 
-# Aufnahme läuft, Stereo-Wiedergabe mit anderer Rate kommt dazu (war vorher "Unable to install hw params")
+# Capture is running, stereo playback with a different rate joins (previously "Unable to install hw params")
 arecord -D hw:1 -c 20 -r 48000 -f S24_3LE -d 8 b.wav &
 sleep 2; speaker-test -D plughw:1 -c 2 -r 44100 -t pink -l 1 -s 1; wait
 ```
 
-Ergebnis am Testrechner: Alle Befehle laufen durch.
-Die Aufnahmen haben die volle Länge, und Eingang 1 enthält das angeschlossene Signal.
-Die Kanäle 11 bis 20 sind bei 20 Kanälen still, solange an ADAT bzw. S/PDIF nichts angeschlossen ist.
+Result on the test machine: all commands run through.
+The captures have the full length, and input 1 contains the connected signal.
+With 20 channels, channels 11 to 20 are silent as long as nothing is connected to ADAT or S/PDIF.
 
-### 5.3 Betrieb mit PipeWire
+### 5.3 Operation with PipeWire
 
-Mit seinem Standardprofil „Mehrkanal-Duplex“ öffnet PipeWire nur **12** der 20 Kanäle. Für alle 20 Kanäle das Profil **„Pro Audio“** wählen.
-Das geht in den Toneinstellungen, in `pavucontrol` unter „Konfiguration“ oder im Terminal:
+With its default profile "Multichannel Duplex", PipeWire opens only **12** of the 20 channels. For all 20 channels choose the profile **"Pro Audio"**.
+This can be done in the sound settings, in `pavucontrol` under "Configuration", or in the terminal:
 
 ```bash
 pactl set-card-profile alsa_card.usb-TASCAM_US-20x20_no_serial_number-00 pro-audio
@@ -293,87 +293,87 @@ pactl list short sinks   | grep US-20x20      # ...pro-output-0
 pactl list short sources | grep US-20x20      # ...pro-input-0
 ```
 
-WirePlumber merkt sich die Wahl in `~/.local/state/wireplumber/default-profile`. Prüfen:
+WirePlumber remembers the choice in `~/.local/state/wireplumber/default-profile`. Check:
 
 ```bash
-grep US-20x20 ~/.local/state/wireplumber/default-profile    # erwartet: …US-20x20_no_serial_number-00=pro-audio
+grep US-20x20 ~/.local/state/wireplumber/default-profile    # expected: …US-20x20_no_serial_number-00=pro-audio
 ```
 
-Ob die Wahl einen Neustart samt Neuladen des Treibers übersteht, ist noch nicht bestätigt. Nach dem Neustart mit
-`pactl list cards | grep -A40 US-20x20 | grep -i "aktives profil"` kontrollieren.
+Whether the choice survives a reboot including reloading the driver is not confirmed yet. After the reboot, check with
+`pactl list cards | grep -A40 US-20x20 | grep -i "active profile"`.
 
-Ergebnis am Testrechner mit PipeWire 1.6.2 und Profil „Pro Audio“:
+Result on the test machine with PipeWire 1.6.2 and profile "Pro Audio":
 
-- Ein- und Ausgang laufen mit 20 Kanälen, 24 Bit, 48 kHz.
-- Wiedergabe, Aufnahme und beide gleichzeitig laufen ohne Fehler, auch wenn die eine Richtung zur bereits laufenden anderen dazukommt.
-- Der Fehlerzähler in `pw-top` (Spalte ERR) bleibt bei 0.
-- Das Signal an Eingang 1 kommt auf Kanal 1 (`aux0`) an.
+- Input and output run with 20 channels, 24 bit, 48 kHz.
+- Playback, capture and both at once run without errors, also when one direction joins the other one that is already running.
+- The error counter in `pw-top` (column ERR) stays at 0.
+- The signal on input 1 arrives on channel 1 (`aux0`).
 
-Das automatische Testskript `driver/tests/pw-test.sh` (auf dem Host als normaler Benutzer starten) prüft das alles:
+The automatic test script `driver/tests/pw-test.sh` (start on the host as a normal user) checks all of this:
 
 ```bash
-bash driver/tests/pw-test.sh pro-audio     # Protokoll: driver/logs/pw-test.log
+bash driver/tests/pw-test.sh pro-audio     # log: driver/logs/pw-test.log
 ```
 
-### 5.4 Betrieb mit JACK
+### 5.4 Operation with JACK
 
-Für niedrige Latenz braucht JACK Echtzeit-Rechte, einmalig einzurichten:
+For low latency, JACK needs real-time privileges, to be set up once:
 
 ```bash
 sudo apt install jackd2 jack-example-tools pipewire-jack
-cat /etc/security/limits.d/audio.conf        # muss "@audio - rtprio 95" und "@audio - memlock unlimited" enthalten,
-                                             # sonst: sudo dpkg-reconfigure -p high jackd2
-groups | grep -w audio || sudo usermod -aG audio $USER     # danach ab- und wieder anmelden
-ulimit -r -l                                 # erwartet: 95 und unlimited
+cat /etc/security/limits.d/audio.conf        # must contain "@audio - rtprio 95" and "@audio - memlock unlimited",
+                                             # otherwise: sudo dpkg-reconfigure -p high jackd2
+groups | grep -w audio || sudo usermod -aG audio $USER     # then log out and back in
+ulimit -r -l                                 # expected: 95 and unlimited
 ```
 
-**Echtes jackd direkt am Gerät** (PipeWire vorher anhalten, siehe Abschnitt 4):
+**Real jackd directly on the device** (stop PipeWire first, see section 4):
 
 ```bash
 jackd -R -d alsa -d hw:US20x20 -r 48000 -p 128 -n 2 -i 20 -o 20
 ```
 
-**JACK über PipeWire:** Programme mit `pw-jack` starten, z. B. `pw-jack ardour`. Profil „Pro Audio“ wählen (5.3).
-Der Puffer lässt sich mit `pw-metadata -n settings 0 clock.force-quantum 128` festlegen, mit `0` wieder freigeben.
-Unter PipeWire verbinden sich JACK-Programme zunächst mit dem Standard-Ausgang. Deshalb Ein- und Ausgänge des US-20x20 im Programm oder mit `qpwgraph` verbinden.
+**JACK via PipeWire:** start programs with `pw-jack`, e.g. `pw-jack ardour`. Choose the profile "Pro Audio" (5.3).
+The buffer can be fixed with `pw-metadata -n settings 0 clock.force-quantum 128` and released again with `0`.
+Under PipeWire, JACK programs initially connect to the default output. So connect the inputs and outputs of the US-20x20 in the program or with `qpwgraph`.
 
-Ergebnis am Testrechner (48 kHz, 20 Ein- und 20 Ausgänge, Last: Sinus auf Ausgang 1/2 und Aufnahme von Eingang 1/2):
+Result on the test machine (48 kHz, 20 inputs and 20 outputs, load: sine on output 1/2 and capture from input 1/2):
 
-| Variante | Puffer | Aussetzer |
+| Variant | Buffer | Dropouts |
 |---|---|---|
-| jackd direkt | 256 / 128 / 64 Samples (10,7 / 5,3 / 2,7 ms) | 0 / 0 / 0 |
-| pw-jack | 128 Samples | Dauerbetrieb 30 s: 0, beim Start höchstens 1 |
+| jackd directly | 256 / 128 / 64 samples (10.7 / 5.3 / 2.7 ms) | 0 / 0 / 0 |
+| pw-jack | 128 samples | 30 s continuous operation: 0, at startup at most 1 |
 
-Das automatische Testskript `driver/tests/jack-test.sh` prüft das alles (`… jack-test.sh B` testet nur die Variante über PipeWire).
-
----
-
-## 6. Bekannte Einschränkungen
-
-- **Eine Samplerate für alles:** Das Gerät hat nur einen Takt. Laufen Aufnahme und Wiedergabe gleichzeitig, müssen sie dieselbe Samplerate, Puffergröße und Kanal-Variante (20 oder 12) verwenden.
-  Mit `hw:` gibt es sonst eine Fehlermeldung. `plughw:` und PipeWire rechnen automatisch um.
-- **Gelegentliche Underruns beim Zuschalten:** Kommt eine Wiedergabe zu einer schon laufenden Aufnahme dazu, meldete die Wiedergabe in der ersten Testserie nach dem Laden des Treibers manchmal 1 bis 3 Underruns.
-  In allen späteren Serien kam das nicht mehr vor (19 von 19 Läufen sauber). Die Aufnahme lief immer ohne Lücke weiter.
-  Die Ursache ist noch ungeklärt. Unter PipeWire trat das im Test nicht auf.
-- **Mode-Taste:** Nur im Modus **AUDIO I/F** tauscht das Gerät Audio mit dem Computer aus.
-  In MIC PRE und MIXER laufen die USB-Streams fehlerfrei weiter, sind aber stumm (Aufnahme exakt 0, Wiedergabe unhörbar). Das ist Sollverhalten laut Handbuch, siehe `background/device/device-info.md`.
-- **Kein Direct Monitoring ohne Windows/Mac:** Routing, DSP-Mixer und Clock-Quelle stellt man nur mit dem Settings Panel des Herstellers ein und speichert sie im Gerät.
-  Unter Linux gilt der zuletzt gespeicherte Stand. Ab Werk geht Wiedergabe 1–10 auf LINE OUT 1–10, und die Mixer-Fader stehen auf −∞.
-- **PipeWire-Standardprofil:** Bei „Mehrkanal-Duplex“ nur 12 Kanäle, siehe 5.3.
-- **pw-jack:** Beim Start entsteht gelegentlich 1 Aussetzer auf dem Eingang, im Dauerbetrieb keiner.
-- **Nicht getestet:** PipeWire und JACK mit anderen Sampleraten als 48 kHz.
-- **DSP-Mixer:** Ohne Steuerung. Linux zeigt keine Regler (`amixer -c 1 contents` bleibt leer).
-- **Nicht dauerhaft:** Das Modul ist nicht installiert und muss vor der Nutzung geladen werden (Abschnitt 4). Nach einem Kernel-Update
-  baut `load-driver.sh` es automatisch neu. Das Ubuntu-Quellpaket muss dafür zur neuen Kernel-Version passen
-  (`sudo apt install --only-upgrade linux-source-7.0.0`, das Skript sagt es). Bei einer neuen Kernel-Hauptversion können die Patches Anpassung brauchen.
-- **Ein Gerät zur Zeit:** Mit dem Eleven-Rack-Treiber geladen läuft das US-20x20 ohne seine Korrekturen und umgekehrt (Abschnitt 4).
+The automatic test script `driver/tests/jack-test.sh` checks all of this (`… jack-test.sh B` tests only the variant via PipeWire).
 
 ---
 
-## Anhang: Patch-Inhalte
+## 6. Known limitations
 
-Zum Nachvollziehen. Zum Anwenden besser die Originaldateien aus `driver/build/patches/` verwenden.
-Beim Kopieren aus dem Browser gehen Tabulatoren verloren. Dann `patch -p1 -l` verwenden, `-l` ignoriert Leerraum.
+- **One sample rate for everything:** The device has only one clock. When capture and playback run at the same time, they must use the same sample rate, buffer size and channel variant (20 or 12).
+  With `hw:` you otherwise get an error message. `plughw:` and PipeWire convert automatically.
+- **Occasional underruns when joining:** When a playback joins a capture that is already running, the playback sometimes reported 1 to 3 underruns in the first test series after loading the driver.
+  In all later series this did not happen again (19 of 19 runs clean). The capture always continued without a gap.
+  The cause is still unknown. Under PipeWire it did not occur in the test.
+- **MODE button:** Only in **AUDIO I/F** mode does the device exchange audio with the computer.
+  In MIC PRE and MIXER the USB streams keep running without errors but are silent (capture exactly 0, playback inaudible). This is the expected behavior according to the manual, see `background/device/device-info.md`.
+- **No direct monitoring without Windows/Mac:** Routing, DSP mixer and clock source can only be set with the manufacturer's Settings Panel and saved in the device.
+  Under Linux the last saved state applies. Factory default: playback 1–10 goes to LINE OUT 1–10, and the mixer faders are at −∞.
+- **PipeWire default profile:** With "Multichannel Duplex" only 12 channels, see 5.3.
+- **pw-jack:** At startup there is occasionally 1 dropout on the input, none in continuous operation.
+- **Not tested:** PipeWire and JACK with sample rates other than 48 kHz.
+- **DSP mixer:** No control. Linux shows no controls (`amixer -c 1 contents` stays empty).
+- **Not permanent:** The module is not installed and must be loaded before use (section 4). After a kernel update
+  `load-driver.sh` rebuilds it automatically. For that, the Ubuntu source package must match the new kernel version
+  (`sudo apt install --only-upgrade linux-source-7.0.0`, the script tells you). With a new major kernel version the patches may need adapting.
+- **One device at a time:** With the Eleven Rack driver loaded, the US-20x20 runs without its fixes, and vice versa (section 4).
+
+---
+
+## Appendix: patch contents
+
+For reference. To apply them, better use the original files from `driver/build/patches/`.
+Copying from the browser loses tabs. In that case use `patch -p1 -l`; `-l` ignores whitespace.
 
 ### 0001-ALSA-usb-audio-TASCAM-US-20x20-quirks.diff
 

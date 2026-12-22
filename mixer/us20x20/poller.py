@@ -1,8 +1,8 @@
-"""Meter, Kompressor-Reduktion und Status zyklisch lesen.
+"""Read meters, compressor gain reduction and status cyclically.
 
-Das Gerät liefert Meterwerte reihum: eine Antwort enthält nur einige Kanäle (Block 04, 1–20)
-und den Master (Block 02, 1–2). Der Poller fragt 71 01 und liest die Warteschlange leer.
-Ein abgeschnittenes Element am Ende einer Antwort kommt im nächsten Lesevorgang vollständig.
+The device delivers meter values in rotation: one reply contains only some channels (block 04, 1–20)
+and the master (block 02, 1–2). The poller queries 71 01 and reads the queue until it is empty.
+A truncated element at the end of a reply comes in full with the next read.
 """
 from __future__ import annotations
 
@@ -16,15 +16,15 @@ from .transport import DeviceGone, UsbTransport
 
 @dataclass
 class Levels:
-    channels: list = field(default_factory=lambda: [0] * 20)   # Rohwerte 0 … 32767
+    channels: list = field(default_factory=lambda: [0] * 20)   # raw values 0 … 32767
     master: list = field(default_factory=lambda: [0, 0])
-    gr: dict = field(default_factory=dict)                     # Kanal -> Rohwert (32765 = 0 dB)
-    seen: set = field(default_factory=set)                     # (Block, Nummer) seit Start
+    gr: dict = field(default_factory=dict)                     # channel -> raw value (32765 = 0 dB)
+    seen: set = field(default_factory=set)                     # (block, number) since start
     updated: float = 0.0
 
 
 class Poller:
-    """Liest im eigenen Thread. on_update(levels, status) wird nach jedem Durchlauf gerufen."""
+    """Reads in its own thread. on_update(levels, status) is called after each pass."""
 
     def __init__(self, transport: UsbTransport, interval: float = 0.025, status_every: float = 1.0,
                  gr_channels=(), on_update=None):
@@ -41,7 +41,7 @@ class Poller:
         self._thread: threading.Thread | None = None
         self.reads = 0
 
-    # --- Auswertung ---------------------------------------------------------------------
+    # --- Evaluation ---------------------------------------------------------------------
     def absorb(self, reply: P.Reply):
         lv = self.levels
         for (block, num), v in reply.meters.items():
@@ -71,11 +71,11 @@ class Poller:
         return n
 
     def poll_once(self, with_status: bool = False):
-        """Eine Runde: Meter (oder Status) abfragen und lesen, dann jede zweite Runde die
-        Reduktion eines Kanals abfragen; deren Antwort liest die nächste Runde.
+        """One round: query and read meters (or status), then every second round query the
+        gain reduction of one channel; the next round reads its reply.
 
-        Am 22.12.2026 geprüft: Mit der Meterabfrage in einer Nachricht zusammengelegt beantwortet
-        das Gerät die Reduktion nur für manche Kanäle, als eigene Nachricht für alle.
+        Checked on 2026-12-22: combined with the meter query in one message, the device answers
+        the gain reduction only for some channels; as a separate message, for all of them.
         """
         self.t.send(P.STATUS_QUERY if with_status else P.METER_QUERY)
         self.drain()

@@ -1,4 +1,4 @@
-"""Dienst mit Schein-Gerät: zwei Clients, Anmeldung, Sperre, Szenen, HTTP. Ohne Hardware."""
+"""Service with a fake device: two clients, login, lockout, scenes, HTTP. No hardware."""
 import argparse
 import asyncio
 import json
@@ -20,7 +20,7 @@ from us20x20.store import Store                         # noqa: E402
 PIN = "4711"
 
 
-class Dienst(unittest.IsolatedAsyncioTestCase):
+class Service(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.store = Store(pathlib.Path(self.tmp.name), delay=0.05)
@@ -56,7 +56,7 @@ class Dienst(unittest.IsolatedAsyncioTestCase):
         m = await self.until(ws, "changed", timeout, lambda m: any(p == path for p, _ in m["c"]))
         return dict(map(tuple, m["c"]))
 
-    async def test_zwei_clients_synchron(self):
+    async def test_two_clients_in_sync(self):
         a, wa = await self.login()
         b, wb = await self.login()
         self.assertEqual(wa["t"], "welcome")
@@ -71,38 +71,38 @@ class Dienst(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0.1)
         self.assertIn(P.fader(9, -10), self.hub.device.sent)
         await self.until(b, "device", cond=lambda m: m["unsaved"])
-        # Link: Änderung am Partner kommt mit
+        # link: change on the partner comes along
         await b.send(json.dumps({"t": "set", "p": "ch.1.comp.link", "v": True}))
         await b.send(json.dumps({"t": "set", "p": "ch.2.comp.gain", "v": 4}))
         got = set()
         while ("ch.1.comp.gain", 4) not in got:
             got |= {tuple(c) for c in (await self.until(a, "changed"))["c"]}
         self.assertIn(("ch.2.comp.gain", 4), got)
-        # Reverb-Typ lädt Vorgaben
+        # reverb type loads presets
         await a.send(json.dumps({"t": "set", "p": "reverb.type", "v": "ROOM"}))
         c = await self.until_change(b, "reverb.type")
         self.assertEqual((c["reverb.type"], c["reverb.time"]), ("ROOM", 1.4))
         await a.close()
         await b.close()
 
-    async def test_fehler_und_zusammenfassen(self):
+    async def test_errors_and_coalescing(self):
         a, _ = await self.login()
         await a.send(json.dumps({"t": "set", "p": "ch.9.fader", "v": 9}))
         e = await self.until(a, "error")
         self.assertEqual((e["p"], e["v"]), ("ch.9.fader", 0))
-        await a.send("kein json")
+        await a.send("not json")
         self.assertEqual((await self.until(a, "error"))["code"], "json")
         self.hub.device.sent.clear()
         for v in range(-40, 1):
             await a.send(json.dumps({"t": "set", "p": "ch.3.fader", "v": v}))
         await asyncio.sleep(0.3)
         faders = [c for m in self.hub.device.sent for c in P.parse_commands(m) if isinstance(c, P.Fader)]
-        self.assertLess(len(faders), 41)                            # zusammengefasst
-        self.assertEqual(faders[-1].db, 0)                          # letzter Wert gewinnt
+        self.assertLess(len(faders), 41)                            # coalesced
+        self.assertEqual(faders[-1].db, 0)                          # last value wins
         self.assertEqual(json.loads(self.store.state_file.read_text())["mixer"]["ch"]["3"]["fader"], 0)
         await a.close()
 
-    async def test_pin_token_sperre(self):
+    async def test_pin_token_lockout(self):
         ws, m = await self.login(pin="0000")
         self.assertEqual(m["code"], "auth")
         await ws.close()
@@ -113,7 +113,7 @@ class Dienst(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(m["t"], "welcome")
         self.assertIsNone(m["token"])
         await ws.close()
-        ws, m = await self.login(token="falsch")
+        ws, m = await self.login(token="wrong")
         self.assertEqual(m["code"], "auth")
         await ws.close()
         for _ in range(S.MAX_FAILS):
@@ -122,14 +122,14 @@ class Dienst(unittest.IsolatedAsyncioTestCase):
         ws, m = await self.login()
         self.assertEqual(m["code"], "locked")
         await ws.close()
-        # neue PIN macht alte Tokens ungültig
+        # a new PIN invalidates old tokens
         self.store.set_pin("2222")
         self.hub.fails.clear()
         ws, m = await self.login(token=token)
         self.assertEqual(m["code"], "auth")
         await ws.close()
 
-    async def test_ohne_hello(self):
+    async def test_without_hello(self):
         ws = await connect(self.url)
         await ws.send(json.dumps({"t": "set", "p": "ch.1.fader", "v": -5}))
         m = json.loads(await ws.recv())
@@ -137,7 +137,7 @@ class Dienst(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.hub.state.get("ch.1.fader"), 0)
         await ws.close()
 
-    async def test_meter_und_speichern(self):
+    async def test_meter_and_save(self):
         a, _ = await self.login()
         m = await self.until(a, "meter")
         self.assertEqual((len(m["ch"]), len(m["m"])), (20, 2))
@@ -150,26 +150,26 @@ class Dienst(unittest.IsolatedAsyncioTestCase):
             if not d["unsaved"] and P.save_into_unit() in self.hub.device.sent:
                 break
         i = self.hub.device.sent.index(P.save_into_unit())
-        self.assertIn(P.mute(1, True), b"".join(self.hub.device.sent[:i]))   # erst Werte, dann speichern
+        self.assertIn(P.mute(1, True), b"".join(self.hub.device.sent[:i]))   # values first, then save
         await a.close()
 
-    async def test_szenen_und_betriebsart(self):
+    async def test_scenes_and_mode(self):
         a, _ = await self.login()
         b, _ = await self.login()
         await a.send(json.dumps({"t": "set", "p": "ch.5.fader", "v": -20}))
-        await a.send(json.dumps({"t": "scene.save", "name": "Probe"}))
+        await a.send(json.dumps({"t": "scene.save", "name": "Rehearsal"}))
         sc = await self.until(b, "scenes")
-        self.assertEqual([s["name"] for s in sc["list"]], ["Probe"])
+        self.assertEqual([s["name"] for s in sc["list"]], ["Rehearsal"])
         await a.send(json.dumps({"t": "set", "p": "ch.5.fader", "v": 3}))
         self.hub.device.sent.clear()
-        await a.send(json.dumps({"t": "scene.load", "name": "Probe"}))
+        await a.send(json.dumps({"t": "scene.load", "name": "Rehearsal"}))
         snap = await self.until(b, "snapshot")
         self.assertEqual(snap["snapshot"]["ch"]["5"]["fader"], -20)
         await asyncio.sleep(0.1)
-        self.assertGreater(len(self.hub.device.sent), 50)        # kompletter Stand geschrieben
+        self.assertGreater(len(self.hub.device.sent), 50)        # complete state written
         await a.send(json.dumps({"t": "scene.load", "name": "../etc"}))
         self.assertEqual((await self.until(a, "error"))["code"], "scene")
-        # Wechsel nach MIXER: Mixer-Routing wird geschrieben
+        # switch to MIXER: mixer routing is written
         self.hub.device.sent.clear()
         self.hub.device.set_mode(3)
         d = await self.until(b, "device", timeout=3, cond=lambda m: m["mode"] == "MIXER")
@@ -192,7 +192,7 @@ class Dienst(unittest.IsolatedAsyncioTestCase):
         st, ct, body = await asyncio.to_thread(get, "/")
         self.assertEqual((st, ct), (200, "text/html; charset=utf-8"))
         self.assertIn(b"US-20x20", body)
-        for bad in ["/../us20x20/server.py", "/%2e%2e/PLAN.md", "/gibtsnicht.js"]:
+        for bad in ["/../us20x20/server.py", "/%2e%2e/PLAN.md", "/doesnotexist.js"]:
             self.assertEqual((await asyncio.to_thread(get, bad))[0], 404, bad)
         self.assertEqual(self.hub.addresses, [f"http://127.0.0.1:{self.port}/"])
         if S.shutil.which("qrencode"):
@@ -215,7 +215,7 @@ class Dienst(unittest.IsolatedAsyncioTestCase):
         await a.send(json.dumps({"t": "config", "start": "write"}))
         self.assertEqual((await self.until(a, "config"))["start"], "write")
         self.assertEqual(self.store.load_config()["start"], "write")
-        await a.send(json.dumps({"t": "config", "start": "egal"}))
+        await a.send(json.dumps({"t": "config", "start": "whatever"}))
         self.assertEqual((await self.until(a, "error"))["code"], "config")
 
         await a.send(json.dumps({"t": "pin.change", "old": "0000", "new": "1234"}))
@@ -225,13 +225,13 @@ class Dienst(unittest.IsolatedAsyncioTestCase):
         await a.send(json.dumps({"t": "pin.change", "old": PIN, "new": "1234"}))
         tok = (await self.until(a, "pin.changed"))["token"]
         await a.close()
-        c, wc = await self.login(token=wa["token"])          # altes Token gilt nicht mehr
+        c, wc = await self.login(token=wa["token"])          # old token no longer valid
         self.assertEqual(wc["t"], "error")
         d, wd = await self.login(token=tok)
         self.assertEqual(wd["t"], "welcome")
         await d.close()
 
-    async def test_externe_clock_nur_mit_ja(self):
+    async def test_external_clock_only_with_confirm(self):
         a, _ = await self.login()
         dev = self.hub.device
         await a.send(json.dumps({"t": "set", "p": "device.clock", "v": "WORD"}))

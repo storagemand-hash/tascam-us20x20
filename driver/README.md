@@ -1,63 +1,63 @@
-# TASCAM US-20x20 unter Linux – Treiber einrichten und nutzen
+# TASCAM US-20x20 on Linux – set up and use the driver
 
-Dieser Ordner enthält alles, um das TASCAM US-20x20 auf einem Ubuntu-Rechner zuverlässig zu betreiben, auch mit aktivem Secure Boot.
-Dafür wird der Linux-Audiotreiber `snd-usb-audio` mit zwei Korrekturen gebaut und vor der Nutzung geladen:
+This folder contains everything needed to run the TASCAM US-20x20 reliably on an Ubuntu machine, also with Secure Boot active.
+For this, the Linux audio driver `snd-usb-audio` is built with two fixes and loaded before use:
 
-- **20 Kanäle nur bis 96 kHz:** Darüber nutzt der Treiber automatisch 12 Kanäle, denn mehr schafft das Gerät bei diesen Raten nicht.
-- **Aufnahme ohne gleichzeitige Wiedergabe:** Ohne diese Korrektur bricht eine reine Aufnahme mit „Input/output error“ ab.
-- Dazu kommt eine allgemeine Korrektur, damit Wiedergabe und Aufnahme mit unterschiedlicher Kanalzahl zusammen laufen.
+- **20 channels only up to 96 kHz:** Above that the driver automatically uses 12 channels, because the device cannot handle more at these rates.
+- **Capture without simultaneous playback:** Without this fix, a capture on its own aborts with "Input/output error".
+- In addition there is a general fix so that playback and capture with different channel counts can run together.
 
-Ausführliche Beschreibung, Hintergründe und Messergebnisse: `docs/DRIVER.md`.
+Detailed description, background and measurement results: `docs/DRIVER.md`.
 
-## Erstes Einrichten (einmal pro Rechner)
+## First setup (once per machine)
 
-Als normaler Benutzer, nicht mit sudo:
+As a normal user, not with sudo:
 
 ```bash
 bash setup.sh
 ```
 
-Das Skript installiert fehlende Pakete (fragt vorher), richtet bei aktivem Secure Boot den Signaturschlüssel ein, legt die Startmenü-Einträge an, baut den Treiber und lädt ihn.
-Man kann es beliebig oft ausführen, erledigte Schritte überspringt es.
+The script installs missing packages (asks first), sets up the signing key if Secure Boot is active, creates the application menu entries, builds the driver and loads it.
+It can be run as often as you like; it skips steps that are already done.
 
-**Bei Secure Boot** hält das Skript einmal an und bittet um einen Neustart:
+**With Secure Boot** the script stops once and asks for a reboot:
 
-1. Neu starten. Ein blauer Bildschirm „MOK management“ erscheint und wartet nur kurz, also gleich eine Taste drücken.
-2. Dort **Enroll MOK → Continue → Yes →** das eben vergebene Einmal-Passwort **→ Reboot**.
-3. Danach `bash setup.sh` noch einmal ausführen.
+1. Reboot. A blue screen "MOK management" appears and waits only briefly, so press a key right away.
+2. There choose **Enroll MOK → Continue → Yes →** the one-time password you just set **→ Reboot**.
+3. Then run `bash setup.sh` once more.
 
-## Vor jeder Nutzung
+## Before each use
 
-Der Treiber ist nicht dauerhaft installiert und muss nach jedem Neustart geladen werden.
+The driver is not installed permanently and must be loaded after every reboot.
 
-- Startmenü: **„US-20x20: Treiber laden“** (Gruppe „TASCAM US-20x20“), oder
+- Application menu: **"US-20x20: Load driver"** (group "TASCAM US-20x20"), or
 - `bash load-driver.sh`
 
-Nach einem Kernel-Update baut das Skript den Treiber automatisch neu (1–2 Minuten).
-Zurück zum Ubuntu-Treiber geht es mit „US-20x20: Treiber entladen“ bzw. `bash unload-driver.sh`, oder mit einem Neustart.
+After a kernel update the script rebuilds the driver automatically (1–2 minutes).
+To go back to the Ubuntu driver use "US-20x20: Unload driver" or `bash unload-driver.sh`, or reboot.
 
-Es gibt nur ein `snd-usb-audio`. Wird ein anderer selbst gebauter Treiber geladen, z. B. der für das Eleven Rack, läuft das US-20x20 wieder ohne seine Korrekturen.
+There is only one `snd-usb-audio`. If another self-built driver is loaded, e.g. the one for the Eleven Rack, the US-20x20 runs without its fixes again.
 
-## Am Gerät
+## At the device
 
-- Die MODE-Taste muss auf **AUDIO I/F** stehen. In MIC PRE und MIXER tauscht das Gerät kein Audio mit dem Computer aus. Das ist so vorgesehen.
-- Unter PipeWire das Profil **„Pro Audio“** wählen, sonst gibt es nur 12 statt 20 Kanäle:
+- The MODE button must be set to **AUDIO I/F**. In MIC PRE and MIXER the device does not exchange audio with the computer. This is by design.
+- Under PipeWire choose the profile **"Pro Audio"**, otherwise there are only 12 instead of 20 channels:
   `pactl set-card-profile alsa_card.usb-TASCAM_US-20x20_no_serial_number-00 pro-audio`
 
-## Inhalt
+## Contents
 
-| Datei | Zweck |
+| File | Purpose |
 |---|---|
-| `setup.sh` | alles einrichten (siehe oben) |
-| `load-driver.sh` | Treiber laden, bei Bedarf vorher bauen (`-f` neu laden, `-b` neu bauen) |
-| `unload-driver.sh` | zurück zum Ubuntu-Treiber |
-| `build/build.sh` | bauen und signieren (wird automatisch aufgerufen) |
-| `build/setup-mok.sh` | Secure-Boot-Schlüssel anlegen und eintragen |
-| `build/patches/` | die Treiber-Patches, maßgebliche Fassung |
-| `desktop/` | Startmenü-Einträge anlegen (`setup.sh`) bzw. entfernen (`remove.sh`) |
-| `icons/` | Symbole für das Startmenü |
-| `tests/` | `pw-test.sh` (PipeWire) und `jack-test.sh` (JACK), Abschnitte 5.3/5.4 in `docs/DRIVER.md` |
-| `docs/DRIVER.md` | ausführliche Anleitung, Hintergründe, Messergebnisse, Patch-Inhalte |
-| `logs/` | entsteht beim Ausführen: Protokolle aller Skripte, bei Problemen dort nachsehen |
+| `setup.sh` | set up everything (see above) |
+| `load-driver.sh` | load the driver, build it first if needed (`-f` force reload, `-b` force rebuild) |
+| `unload-driver.sh` | back to the Ubuntu driver |
+| `build/build.sh` | build and sign (called automatically) |
+| `build/setup-mok.sh` | create and enroll the Secure Boot key |
+| `build/patches/` | the driver patches, authoritative version |
+| `desktop/` | create (`install.sh`, run by `setup.sh`) or remove (`remove.sh`) the application menu entries |
+| `icons/` | icons for the application menu |
+| `tests/` | `pw-test.sh` (PipeWire) and `jack-test.sh` (JACK), sections 5.3/5.4 in `docs/DRIVER.md` |
+| `docs/DRIVER.md` | detailed guide, background, measurement results, patch contents |
+| `logs/` | created when running: logs of all scripts, look there when there are problems |
 
-Wird der Ordner verschoben, `bash desktop/install.sh` am neuen Ort ausführen, damit die Startmenü-Einträge wieder stimmen.
+If the folder is moved, run `bash desktop/install.sh` in the new location so that the application menu entries are correct again.

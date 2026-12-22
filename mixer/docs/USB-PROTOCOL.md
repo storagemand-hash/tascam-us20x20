@@ -1,129 +1,129 @@
-# TASCAM US-20x20: USB-Schnittstelle
+# TASCAM US-20x20: USB interface
 
-Diese Datei beschreibt, wie man Mixer, Routing, Clock und Anzeigen des US-20x20 über USB steuert und ausliest. Sie richtet sich an alle, die einen Treiber oder ein Steuerprogramm schreiben wollen.
+This file describes how to control and read the mixer, routing, clock and meters of the US-20x20 over USB. It is meant for anyone who wants to write a driver or a control program.
 
-Grundlage sind Mitschnitte des Windows Settings Panels V4.00 mit Firmware 2.00 (Stand 21.12.2026). Firmware 1.02 verhält sich beim Panelstart und beim Fader gleich. Eine offizielle Beschreibung gibt es nicht. Was nicht gemessen ist, steht ausdrücklich dabei. Die Belege zu jedem Parameter stehen in `protocol.md`.
+It is based on captures of the Windows Settings Panel V4.00 with firmware 2.00 (as of 2026-12-21). Firmware 1.02 behaves the same at panel startup and for the fader. There is no official description. Anything that has not been measured is stated explicitly. The evidence for each parameter is in `protocol.md`.
 
-**Inhalt**
+**Contents**
 
-1. [Das Wichtigste in Kürze](#1-das-wichtigste-in-kürze)
-2. [Das USB-Gerät](#2-das-usb-gerät)
-3. [Nachrichten senden und empfangen](#3-nachrichten-senden-und-empfangen)
-4. [Adressierung](#4-adressierung)
-5. [Kanalzug](#5-kanalzug)
-6. [Stereo-Master](#6-stereo-master)
-7. [AUX-Wege](#7-aux-wege)
+1. [The essentials at a glance](#1-the-essentials-at-a-glance)
+2. [The USB device](#2-the-usb-device)
+3. [Sending and receiving messages](#3-sending-and-receiving-messages)
+4. [Addressing](#4-addressing)
+5. [Channel strip](#5-channel-strip)
+6. [Stereo master](#6-stereo-master)
+7. [AUX sends](#7-aux-sends)
 8. [Reverb](#8-reverb)
-9. [Ausgangs-Routing](#9-ausgangs-routing)
-10. [Clock, Samplerate und weitere Geräteeinstellungen](#10-clock-samplerate-und-weitere-geräteeinstellungen)
-11. [Im Gerät speichern](#11-im-gerät-speichern)
-12. [Status und Meter lesen](#12-status-und-meter-lesen)
-13. [Verhalten je Betriebsart](#13-verhalten-je-betriebsart)
-14. [Hinweise für einen Treiber](#14-hinweise-für-einen-treiber)
-15. [Was noch offen ist](#15-was-noch-offen-ist)
-16. [Alle Tags auf einen Blick](#16-alle-tags-auf-einen-blick)
+9. [Output routing](#9-output-routing)
+10. [Clock, sample rate and other device settings](#10-clock-sample-rate-and-other-device-settings)
+11. [Save to the device](#11-save-to-the-device)
+12. [Reading status and meters](#12-reading-status-and-meters)
+13. [Behavior per mode](#13-behavior-per-mode)
+14. [Notes for a driver](#14-notes-for-a-driver)
+15. [Open questions](#15-open-questions)
+16. [All tags at a glance](#16-all-tags-at-a-glance)
 
 ---
 
-## 1. Das Wichtigste in Kürze
+## 1. The essentials at a glance
 
-- **Audio und MIDI** laufen über normale USB-Klassen (UAC2, MIDI 1.0).
-- **Der Mixer** wird über Vendor-Requests auf Endpoint 0 gesteuert: Senden mit `0x1D`, Lesen mit `0x1E`.
-- Eine Nachricht ist eine Kette kleiner Elemente aus **Tag, Typ und Wert**.
-- **Mixer-Einstellungen lassen sich nach heutigem Wissen nicht auslesen.** Lesbar sind Betriebsart, Clock, Samplerate, Firmware und Meter. Ein Programm muss sich den Mixer-Zustand selbst merken.
-- Änderungen wirken sofort. Dauerhaft werden sie mit dem Kommando `a2 01`.
+- **Audio and MIDI** use standard USB classes (UAC2, MIDI 1.0).
+- **The mixer** is controlled through vendor requests on endpoint 0: send with `0x1D`, read with `0x1E`.
+- A message is a chain of small elements made of **tag, type and value**.
+- **As far as is known today, mixer settings cannot be read back.** Readable are mode, clock, sample rate, firmware and meters. A program has to keep track of the mixer state itself.
+- Changes take effect immediately. They become permanent with the command `a2 01`.
 
-Beispiel: Fader von Kanal 20 auf −10 dB.
+Example: fader of channel 20 to −10 dB.
 
 ```
-61 02 04   62 02 14   81 02 f6
-Kanalzüge  Kanal 20   Fader = −10
+61 02 04       62 02 14     81 02 f6
+Channel strips Channel 20   Fader = −10
 ```
 
 ---
 
-## 2. Das USB-Gerät
+## 2. The USB device
 
-| Eigenschaft | Wert |
+| Property | Value |
 |---|---|
-| USB-ID | `0644:8053` (TEAC Corp., „US-20x20“) |
-| USB-Version | 3.0, läuft auch an USB 2.0 |
-| Seriennummer | keine („no serial number“) |
+| USB ID | `0644:8053` (TEAC Corp., "US-20x20") |
+| USB version | 3.0, also works on USB 2.0 |
+| Serial number | none ("no serial number") |
 
-| Interface | Aufgabe | Endpoints |
+| Interface | Task | Endpoints |
 |---|---|---|
-| 0 | Audio-Steuerung: Clock Source 1 und Terminals, keine Mixer- oder Lautstärke-Units | EP 0 |
-| 1 | Aufnahme | `0x83` IN, isochron |
-| 2 | Wiedergabe | `0x07` OUT, isochron; `0x85` IN, Feedback |
-| 3 | Audio-Steuerung für MIDI | – |
+| 0 | Audio control: Clock Source 1 and terminals, no mixer or volume units | EP 0 |
+| 1 | Capture | `0x83` IN, isochronous |
+| 2 | Playback | `0x07` OUT, isochronous; `0x85` IN, feedback |
+| 3 | Audio control for MIDI | – |
 | 4 | MIDI | `0x02` OUT, `0x81` IN |
 
-**Audioformate** (Aufnahme und Wiedergabe gleich, 24 Bit in 3 Bytes):
+**Audio formats** (capture and playback identical, 24 bit in 3 bytes):
 
-| Altsetting | Kanäle | Hinweis |
+| Altsetting | Channels | Note |
 |---|---|---|
-| 0 | – | Stream aus |
-| 1 | 20 | nur bis 96 kHz sinnvoll, für mehr reicht die Paketgröße nicht |
-| 2 | 12 | dieses Format nutzte der Windows-Treiber in den Messungen |
+| 0 | – | stream off |
+| 1 | 20 | only useful up to 96 kHz, the packet size is not enough for more |
+| 2 | 12 | the Windows driver used this format in the measurements |
 
-Ein eigenes Vendor-Interface gibt es nicht. Die Mixer-Kommandos gehen über Endpoint 0 direkt an das Gerät.
+There is no separate vendor interface. The mixer commands go directly to the device through endpoint 0.
 
 ---
 
-## 3. Nachrichten senden und empfangen
+## 3. Sending and receiving messages
 
 ### Requests
 
-| | Senden | Lesen |
+| | Send | Read |
 |---|---|---|
 | `bmRequestType` | `0x40` | `0xC0` |
 | `bRequest` | `0x1D` | `0x1E` |
 | `wValue`, `wIndex` | 0, 0 | 0, 0 |
-| Länge | so lang wie die Nachricht, das Panel sendet höchstens 64 Bytes | 64 Bytes |
+| Length | as long as the message, the panel sends at most 64 bytes | 64 bytes |
 
-Lesen geht in zwei Schritten: Erst wird mit `0x1D` eine Abfrage gesendet, dann wird mit `0x1E` die Antwort geholt.
+Reading takes two steps: first a query is sent with `0x1D`, then the reply is fetched with `0x1E`.
 
-### Aufbau einer Nachricht
+### Message structure
 
-Jedes Element beginnt mit einem Byte **Tag** (was) und einem Byte **Typ** (wie lang der Wert ist).
+Each element starts with one byte **tag** (what) and one byte **type** (how long the value is).
 
-| Typ | Wert | Beispiel |
+| Type | Value | Example |
 |---|---|---|
-| `01` | keiner | `71 01` |
-| `02` | 1 Byte | `83 02 01` |
-| `03` | 2 Bytes, little endian | `72 03 41 01` = 321 |
-| `04` | 4 Bytes, little endian | `17 04 80 bb 00 00` = 48000 |
-| `05` | Text: 1 Byte Länge, dann ASCII | `34 05 08 …` = „US-20x20“ |
+| `01` | none | `71 01` |
+| `02` | 1 byte | `83 02 01` |
+| `03` | 2 bytes, little endian | `72 03 41 01` = 321 |
+| `04` | 4 bytes, little endian | `17 04 80 bb 00 00` = 48000 |
+| `05` | Text: 1 byte length, then ASCII | `34 05 08 …` = "US-20x20" |
 
-Mehrere Elemente stehen einfach hintereinander. Eine Prüfsumme oder ein Endezeichen gibt es nicht.
+Multiple elements simply follow one another. There is no checksum or end marker.
 
-> **Vorsicht bei Typ `01`:** Er bedeutet nicht immer „lesen“. Beim Routing (`41`, `42`, `43`) und beim Speichern (`a2`) löst er eine Aktion aus.
+> **Caution with type `01`:** it does not always mean "read". For routing (`41`, `42`, `43`) and for saving (`a2`) it triggers an action.
 
-### Wertformate
+### Value formats
 
-| Bezeichnung | Bedeutung |
+| Name | Meaning |
 |---|---|
-| **dB** | 1 Byte mit Vorzeichen, 1 Schritt = 1 dB. `00` = 0 dB, `f6` = −10 dB, `06` = +6 dB. **`81` = −∞** |
-| **u8** | 1 Byte ohne Vorzeichen |
-| **an/aus** | `01` = an, `00` = aus |
+| **dB** | 1 signed byte, 1 step = 1 dB. `00` = 0 dB, `f6` = −10 dB, `06` = +6 dB. **`81` = −∞** |
+| **u8** | 1 unsigned byte |
+| **on/off** | `01` = on, `00` = off |
 
-Alle Beispiele unten sind Bytes aus echten Mitschnitten. Weggelassen ist nur die Meter-Abfrage `71 01`, die das Panel fast jeder Nachricht voranstellt.
+All examples below are bytes from real captures. Only the meter query `71 01` is omitted, which the panel puts in front of almost every message.
 
 ---
 
-## 4. Adressierung
+## 4. Addressing
 
-Die meisten Kommandos beginnen mit einer Adresse aus **Block** (`61`) und **Nummer** (`62`). Nummern zählen ab 1.
+Most commands start with an address made of **block** (`61`) and **number** (`62`). Numbers count from 1.
 
-| Block | Bedeutung | Nummern |
+| Block | Meaning | Numbers |
 |---|---|---|
-| `01` | Ausgänge | 1–20 |
-| `02` | Stereo-Master | 1 = L, 2 = R |
-| `03` | Signale vom Computer | 1–20 |
-| `04` | Kanalzüge (Eingänge) | 1–20 |
-| `05` | AUX-Busse | 1–4 |
+| `01` | Outputs | 1–20 |
+| `02` | Stereo master | 1 = L, 2 = R |
+| `03` | Signals from the computer | 1–20 |
+| `04` | Channel strips (inputs) | 1–20 |
+| `05` | AUX buses | 1–4 |
 
-| Kanalzug | Eingang | Ausgang gleicher Nummer |
+| Channel strip | Input | Output with the same number |
 |---|---|---|
 | 1–2 | MIC/INST 1–2 | LINE OUT 1–2 |
 | 3–8 | MIC/LINE 3–8 | LINE OUT 3–8 |
@@ -131,67 +131,67 @@ Die meisten Kommandos beginnen mit einer Adresse aus **Block** (`61`) und **Numm
 | 11–12 | COAX L/R | COAX L/R |
 | 13–20 | OPTICAL 1–8 | OPTICAL 1–8 |
 
-**Globale Einstellungen** wie Reverb oder Clock haben keine Adresse, ihr Tag steht allein.
+**Global settings** such as reverb or clock have no address; their tag stands alone.
 
 ---
 
-## 5. Kanalzug
+## 5. Channel strip
 
-Alle Kommandos beginnen mit `61 02 04 62 02 <Kanal>`.
+All commands start with `61 02 04 62 02 <channel>`.
 
-### 5.1 Fader, Pan, Schalter
+### 5.1 Fader, pan, switches
 
-| Parameter | Tag | Werte | Startwert |
+| Parameter | Tag | Values | Initial value |
 |---|---|---|---|
 | Fader | `81` | dB, −96 … +6, `81` = −∞ | 0 dB |
-| Pan | `82` | mit Vorzeichen: −127 = ganz links, 0 = Mitte, +127 = ganz rechts | 0 |
-| Mute | `83` | an/aus | aus |
-| Solo, nur in der Betriebsart MIXER | `84` | an/aus | aus |
-| Phase | `85` | 1 = invertiert, 0 = normal | 0 |
+| Pan | `82` | signed: −127 = hard left, 0 = center, +127 = hard right | 0 |
+| Mute | `83` | on/off | off |
+| Solo, only in the MIXER mode | `84` | on/off | off |
+| Polarity | `85` | 1 = inverted, 0 = normal | 0 |
 
-„Startwert“ ist hier und im Folgenden der Wert, den das Panel beim ersten Mitschnitt schrieb.
+"Initial value" here and below is the value the panel wrote in the first capture.
 
-- Das Panel kennt 41 Pan-Stufen (L20 … C … R20) und sendet Stufe × 127 / 20, gerundet.
-- **Solo in AUDIO I/F** hat kein Kommando. Das Panel schaltet dort alle anderen Kanäle stumm (siehe Abschnitt 14).
+- The panel knows 41 pan steps (L20 … C … R20) and sends step × 127 / 20, rounded.
+- **Solo in AUDIO I/F** has no command. There the panel mutes all other channels (see section 14).
 
 ```
-61 02 04 62 02 14 81 02 f6      Kanal 20: Fader −10 dB
-61 02 04 62 02 01 82 02 81      Kanal 1:  Pan ganz links
-61 02 04 62 02 01 83 02 01      Kanal 1:  Mute an
-61 02 04 62 02 01 84 02 01      Kanal 1:  Solo an (MIXER)
-61 02 04 62 02 01 85 02 01      Kanal 1:  Phase invertiert
+61 02 04 62 02 14 81 02 f6      Channel 20: fader −10 dB
+61 02 04 62 02 01 82 02 81      Channel 1:  pan hard left
+61 02 04 62 02 01 83 02 01      Channel 1:  mute on
+61 02 04 62 02 01 84 02 01      Channel 1:  solo on (MIXER)
+61 02 04 62 02 01 85 02 01      Channel 1:  polarity inverted
 ```
 
 ### 5.2 Equalizer
 
-Der EQ hat vier Bänder. Das Panel sendet immer **ein ganzes Band am Stück**:
+The EQ has four bands. The panel always sends **a whole band at once**:
 
-`51 02 <Band> 52 02 <Gain> 53 02 <Frequenz> 54 02 <Q> 55 02 <an/aus>`
+`51 02 <band> 52 02 <gain> 53 02 <frequency> 54 02 <Q> 55 02 <on/off>`
 
-| Parameter | Tag | Werte |
+| Parameter | Tag | Values |
 |---|---|---|
 | Band | `51` | 1 = LOW, 2 = LOW MID, 3 = HIGH MID, 4 = HIGH |
 | Gain | `52` | dB + 12: `00` = −12 dB, `0c` = 0 dB, `18` = +12 dB |
-| Frequenz | `53` | Index in die Tabelle unten |
-| Q | `54` | 0–6 = 0,25 / 0,5 / 1 / 2 / 4 / 8 / 16. Bei LOW und HIGH immer `ff` |
-| EQ an/aus | `55` | an/aus, in allen vier Bändern gleich |
+| Frequency | `53` | index into the table below |
+| Q | `54` | 0–6 = 0.25 / 0.5 / 1 / 2 / 4 / 8 / 16. Always `ff` for LOW and HIGH |
+| EQ on/off | `55` | on/off, the same in all four bands |
 
-| Band | Frequenz-Index | Startwerte |
+| Band | Frequency index | Initial values |
 |---|---|---|
-| LOW | 0–31 (32 Hz – 1,6 kHz) | 0 dB, Index 5 (80 Hz) |
-| LOW MID | 0–63 (32 Hz – 18 kHz) | 0 dB, Index 14 (300 Hz), Q 1 |
-| HIGH MID | wie LOW MID, nicht einzeln gemessen | 0 dB, Index 27 (1,2 kHz), Q 1 |
-| HIGH | ab 32 (1,7 kHz), gemessen bis 59 (14 kHz) | 0 dB, Index 47 (5 kHz) |
+| LOW | 0–31 (32 Hz – 1.6 kHz) | 0 dB, index 5 (80 Hz) |
+| LOW MID | 0–63 (32 Hz – 18 kHz) | 0 dB, index 14 (300 Hz), Q 1 |
+| HIGH MID | like LOW MID, not measured separately | 0 dB, index 27 (1.2 kHz), Q 1 |
+| HIGH | from 32 (1.7 kHz), measured up to 59 (14 kHz) | 0 dB, index 47 (5 kHz) |
 
-- **Low Cut (LCF)** hat kein eigenes Tag. Er ist an, wenn im Band LOW der Gain auf `ff` steht.
-- **EQ einschalten:** Das Panel sendet alle vier Bänder mit `55 02 01`. Solange der EQ aus ist, sendet es Änderungen gar nicht.
+- **Low Cut (LCF)** has no tag of its own. It is on when the gain in the LOW band is `ff`.
+- **Switching the EQ on:** the panel sends all four bands with `55 02 01`. While the EQ is off, it does not send changes at all.
 
 ```
-61 02 04 62 02 01 51 02 02 52 02 0c 53 02 3f 54 02 02 55 02 01      Kanal 1: LOW MID, 0 dB, 18 kHz, Q 1, EQ an
-61 02 04 62 02 01 51 02 01 52 02 ff 53 02 05 54 02 ff 55 02 01      Kanal 1: Low Cut an, 80 Hz
+61 02 04 62 02 01 51 02 02 52 02 0c 53 02 3f 54 02 02 55 02 01      Channel 1: LOW MID, 0 dB, 18 kHz, Q 1, EQ on
+61 02 04 62 02 01 51 02 01 52 02 ff 53 02 05 54 02 ff 55 02 01      Channel 1: Low Cut on, 80 Hz
 ```
 
-**Frequenztabelle in Hz** (Index = Zeile + Spalte)
+**Frequency table in Hz** (index = row + column)
 
 | | +0 | +1 | +2 | +3 | +4 | +5 | +6 | +7 |
 |---|---|---|---|---|---|---|---|---|
@@ -204,64 +204,64 @@ Der EQ hat vier Bänder. Das Panel sendet immer **ein ganzes Band am Stück**:
 | **48** | 5500 | 6000 | 6500 | 7000 | 7500 | 8000 | 9000 | 10000 |
 | **56** | 11000 | 12000 | 13000 | 14000 | 15000 | 16000 | 17000 | 18000 |
 
-### 5.3 Kompressor und Link
+### 5.3 Compressor and link
 
-Auch hier sendet das Panel immer den **ganzen Block** `91` bis `97`.
+Here too the panel always sends the **whole block** `91` to `97`.
 
-| Parameter | Tag | Werte | Startwert |
+| Parameter | Tag | Values | Initial value |
 |---|---|---|---|
 | Threshold | `91` | dB, −32 (`e0`) … 0 | 0 dB |
-| Ratio | `92` | Verhältnis × 10, nur die Stufen unten | 1,0:1 |
+| Ratio | `92` | ratio × 10, only the steps below | 1.0:1 |
 | Attack | `93` | u8 in ms, 2 … 200 | 2 ms |
 | Release | `94` | u8 in 10 ms, 1 … 100 (10 … 1000 ms) | 10 ms |
 | Gain | `95` | u8 in dB, 0 … 20 | 0 dB |
-| Link | `96` | 1 = nicht verbunden, 2 = linker Kanal, 3 = rechter Kanal | 1 |
-| Kompressor an/aus | `97` | an/aus | aus |
+| Link | `96` | 1 = not linked, 2 = left channel, 3 = right channel | 1 |
+| Compressor on/off | `97` | on/off | off |
 
-| Ratio | 1,0 | 1,1 | 1,3 | 1,5 | 1,7 | 2 | 2,5 | 3 | 3,5 | 4 | 5 | 6 | 8 | 16 | inf |
+| Ratio | 1.0 | 1.1 | 1.3 | 1.5 | 1.7 | 2 | 2.5 | 3 | 3.5 | 4 | 5 | 6 | 8 | 16 | inf |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Byte (dezimal) | 10 | 11 | 13 | 15 | 17 | 20 | 25 | 30 | 35 | 40 | 50 | 60 | 80 | 160 | 255 |
+| Byte (decimal) | 10 | 11 | 13 | 15 | 17 | 20 | 25 | 30 | 35 | 40 | 50 | 60 | 80 | 160 | 255 |
 
-**Link** verbindet einen ungeraden Kanal mit dem folgenden geraden, etwa 1 und 2. Das Panel sendet dafür beide Kompressorblöcke in einer Nachricht, den ungeraden mit `96 02 02`, den geraden mit `96 02 03`.
+**Link** connects an odd channel with the following even one, e.g. 1 and 2. For this, the panel sends both compressor blocks in one message, the odd one with `96 02 02`, the even one with `96 02 03`.
 
 ```
-61 02 04 62 02 01 91 02 00 92 02 0a 93 02 02 94 02 01 95 02 00 96 02 01 97 02 01      Kanal 1: Kompressor an, Startwerte
+61 02 04 62 02 01 91 02 00 92 02 0a 93 02 02 94 02 01 95 02 00 96 02 01 97 02 01      Channel 1: compressor on, initial values
 ```
 
 ---
 
-## 6. Stereo-Master
+## 6. Stereo master
 
-Adresse: `61 02 02 62 02 01` für links, `62 02 02` für rechts. Das Panel setzt immer beide Seiten auf denselben Wert.
+Address: `61 02 02 62 02 01` for left, `62 02 02` for right. The panel always sets both sides to the same value.
 
-| Parameter | Tag | Werte | Startwert |
+| Parameter | Tag | Values | Initial value |
 |---|---|---|---|
-| Fader | `81` | dB bis +6, `81` = −∞ | −∞ |
-| Mute | `83` | an/aus | aus |
+| Fader | `81` | dB up to +6, `81` = −∞ | −∞ |
+| Mute | `83` | on/off | off |
 
 ```
-61 02 02 62 02 01 81 02 06 61 02 02 62 02 02 81 02 06      Master auf +6 dB
-61 02 02 62 02 01 83 02 01 61 02 02 62 02 02 83 02 01      Master stumm
+61 02 02 62 02 01 81 02 06 61 02 02 62 02 02 81 02 06      Master to +6 dB
+61 02 02 62 02 01 83 02 01 61 02 02 62 02 02 83 02 01      Master muted
 ```
 
 ---
 
-## 7. AUX-Wege
+## 7. AUX sends
 
-Ein AUX-Kommando nennt erst die Quelle, dann den Zielbus, dann die Einstellung, alles in **einer** Nachricht:
+An AUX command names first the source, then the target bus, then the setting, all in **one** message:
 
-`<Quelle> 41 01   61 02 05 62 02 <AUX 1–4> 42 01   44 02 <Abgriff> 45 02 <Pegel> 46 01`
+`<source> 41 01   61 02 05 62 02 <AUX 1–4> 42 01   44 02 <tap> 45 02 <level> 46 01`
 
-| Zweck | Quelle | Abgriff `44` | Pegel `45` | Startwert |
+| Purpose | Source | Tap `44` | Level `45` | Initial value |
 |---|---|---|---|---|
-| **AUX-Send** eines Kanals | `61 02 04 62 02 <Kanal>` | 1 = aus, 2 = PRE, 3 = POST | dB bis +6, `81` = −∞ | aus, −∞ |
-| **AUX MASTER** eines Busses | `61 02 02 62 02 01` | immer 1 | dB | 0 dB |
+| **AUX send** of a channel | `61 02 04 62 02 <channel>` | 1 = off, 2 = PRE, 3 = POST | dB up to +6, `81` = −∞ | off, −∞ |
+| **AUX MASTER** of a bus | `61 02 02 62 02 01` | always 1 | dB | 0 dB |
 
-Abgriff und Pegel werden immer zusammen gesendet. AUX 1 speist zugleich den Reverb.
+Tap and level are always sent together. AUX 1 also feeds the reverb.
 
 ```
-61 02 04 62 02 01 41 01 61 02 05 62 02 01 42 01 44 02 02 45 02 81 46 01      Kanal 1 → AUX 1: PRE, −∞
-61 02 04 62 02 01 41 01 61 02 05 62 02 01 42 01 44 02 01 45 02 06 46 01      Kanal 1 → AUX 1: Abgriff aus, Pegel +6 dB
+61 02 04 62 02 01 41 01 61 02 05 62 02 01 42 01 44 02 02 45 02 81 46 01      Channel 1 → AUX 1: PRE, −∞
+61 02 04 62 02 01 41 01 61 02 05 62 02 01 42 01 44 02 01 45 02 06 46 01      Channel 1 → AUX 1: tap off, level +6 dB
 61 02 02 62 02 01 41 01 61 02 05 62 02 02 42 01 44 02 01 45 02 f3 46 01      AUX MASTER 2: −13 dB
 ```
 
@@ -269,57 +269,57 @@ Abgriff und Pegel werden immer zusammen gesendet. AUX 1 speist zugleich den Reve
 
 ## 8. Reverb
 
-Globale Einstellungen ohne Adresse, in zwei Gruppen. Das Panel sendet jede Gruppe vollständig.
+Global settings without an address, in two groups. The panel sends each group completely.
 
-**Klang:** `d1 02 <Typ> d2 02 <Pre Delay> d3 02 <Zeit> d4 02 <Diffusion> d5 01`
+**Sound:** `d1 02 <type> d2 02 <pre delay> d3 02 <time> d4 02 <diffusion> d5 01`
 
-| Parameter | Tag | Werte |
+| Parameter | Tag | Values |
 |---|---|---|
-| Typ | `d1` | 1 = HALL, 2 = ROOM, 3 = LIVE, 4 = STUDIO, 5 = PLATE |
-| Pre Delay | `d2` | u8 in ms, bis 250 |
-| Reverb Time | `d3` | u8 in 0,1 s, bis 100 (10 s) |
-| Diffusion | `d4` | u8, bis 100 |
-| Abschluss | `d5` | ohne Wert, steht immer am Ende. Vermutlich übernimmt das Gerät damit die Werte |
+| Type | `d1` | 1 = HALL, 2 = ROOM, 3 = LIVE, 4 = STUDIO, 5 = PLATE |
+| Pre Delay | `d2` | u8 in ms, up to 250 |
+| Reverb Time | `d3` | u8 in 0.1 s, up to 100 (10 s) |
+| Diffusion | `d4` | u8, up to 100 |
+| Terminator | `d5` | no value, always at the end. Presumably the device applies the values with it |
 
-**Rückweg:** `47 02 <Pegel> 48 02 <an/aus>`
+**Return:** `47 02 <level> 48 02 <on/off>`
 
-| Parameter | Tag | Werte | Startwert |
+| Parameter | Tag | Values | Initial value |
 |---|---|---|---|
 | RETURN | `47` | dB, `81` = −∞ | −∞ |
-| Reverb an/aus | `48` | an/aus | an |
+| Reverb on/off | `48` | on/off | on |
 
-Beim Wechsel des Typs setzt das Panel auch die passenden Vorgaben:
+When changing the type, the panel also sets the matching defaults:
 
-| Typ | Pre Delay | Zeit | Diffusion |
+| Type | Pre Delay | Time | Diffusion |
 |---|---|---|---|
-| HALL | 90 ms | 2,7 s | 20 |
-| ROOM | 25 ms | 1,4 s | 60 |
-| LIVE | 6 ms | 2,6 s | 50 |
-| STUDIO | 60 ms | 0,4 s | 70 |
-| PLATE | 42 ms | 2,7 s | 50 |
+| HALL | 90 ms | 2.7 s | 20 |
+| ROOM | 25 ms | 1.4 s | 60 |
+| LIVE | 6 ms | 2.6 s | 50 |
+| STUDIO | 60 ms | 0.4 s | 70 |
+| PLATE | 42 ms | 2.7 s | 50 |
 
 ```
-d1 02 02 d2 02 19 d3 02 0e d4 02 3c d5 01 47 02 81 48 02 01      ROOM mit Vorgaben, RETURN −∞, Reverb an
-47 02 ec 48 02 01                                                RETURN −20 dB, Reverb an
+d1 02 02 d2 02 19 d3 02 0e d4 02 3c d5 01 47 02 81 48 02 01      ROOM with defaults, RETURN −∞, reverb on
+47 02 ec 48 02 01                                                RETURN −20 dB, reverb on
 ```
 
 ---
 
-## 9. Ausgangs-Routing
+## 9. Output routing
 
-Jeder Ausgang bekommt genau eine Quelle. Quelle und Ziel stehen in **einer** Nachricht:
+Each output gets exactly one source. Source and target are in **one** message:
 
-`61 02 <Quellblock> 62 02 <Nr> 41 01   61 02 01 62 02 <Ausgang> 42 01 43 01`
+`61 02 <source block> 62 02 <no.> 41 01   61 02 01 62 02 <output> 42 01 43 01`
 
-| Quelle | Block | Nummern |
+| Source | Block | Numbers |
 |---|---|---|
-| Stereo-Master | `02` | 1 = L, 2 = R |
+| Stereo master | `02` | 1 = L, 2 = R |
 | Computer | `03` | 1–20 |
-| AUX-Bus | `05` | 1–4 |
+| AUX bus | `05` | 1–4 |
 
-| Ausgang | Buchse |
+| Output | Jack |
 |---|---|
-| 1–10 | LINE OUT 1–10 (1/2 auch PHONES) |
+| 1–10 | LINE OUT 1–10 (1/2 also PHONES) |
 | 11, 12 | COAX L, R |
 | 13–20 | OPTICAL 1–8 |
 
@@ -330,128 +330,128 @@ Jeder Ausgang bekommt genau eine Quelle. Quelle und Ziel stehen in **einer** Nac
 61 02 05 62 02 04 41 01 61 02 01 62 02 14 42 01 43 01      OPTICAL 8   ← AUX 4
 ```
 
-**Standard-Routing des Panels**
+**Default routing of the panel**
 
-| Betriebsart | Belegung |
+| Mode | Assignment |
 |---|---|
-| AUDIO I/F | Ausgang n ← Computer n |
-| MIXER | LINE OUT 1/2 und COAX L/R ← Master L/R, alle übrigen reihum ← AUX 1–4 |
+| AUDIO I/F | output n ← computer n |
+| MIXER | LINE OUT 1/2 and COAX L/R ← master L/R, all others in turn ← AUX 1–4 |
 
-**Computer Out to Stereo BUS** (`49`, an/aus, global) mischt die Computer-Signale zusätzlich auf den Stereo-Master: ungerade Kanäle links, gerade rechts. Startwert: an.
+**Computer Out to Stereo BUS** (`49`, on/off, global) additionally mixes the computer signals onto the stereo master: odd channels left, even right. Initial value: on.
 
 ```
-49 02 00      Computer Out to Stereo BUS aus
+49 02 00      Computer Out to Stereo BUS off
 ```
 
 ---
 
-## 10. Clock, Samplerate und weitere Geräteeinstellungen
+## 10. Clock, sample rate and other device settings
 
-Alle Einstellungen sind global, also ohne Adresse.
+All settings are global, i.e. without an address.
 
-| Parameter | Tag | Typ | Werte |
+| Parameter | Tag | Type | Values |
 |---|---|---|---|
-| Clock-Quelle | `19` | `02` | 1 = INTERNAL, 2 = WORD, 3 = COAXIAL, 4 = OPTICAL |
-| Bereich bei OPTICAL | `87` | `02` | 0 = Auto oder 44,1–96 kHz, 1 = 176,4/192 kHz |
-| Internal Sample Rate, nur MIXER | `17` | `04` | Rate in Hz |
-| Digitales Format am COAX-Ausgang | `86` | `02` | 1 = S/PDIF, 2 = AES/EBU |
-| Mixer True Bypass | `4a` | `02` | an/aus |
+| Clock source | `19` | `02` | 1 = INTERNAL, 2 = WORD, 3 = COAXIAL, 4 = OPTICAL |
+| Range for OPTICAL | `87` | `02` | 0 = Auto or 44.1–96 kHz, 1 = 176.4/192 kHz |
+| Internal Sample Rate, MIXER only | `17` | `04` | rate in Hz |
+| Digital format at the COAX output | `86` | `02` | 1 = S/PDIF, 2 = AES/EBU |
+| Mixer True Bypass | `4a` | `02` | on/off |
 
 ```
 19 02 02                     Clock WORD
-19 02 04 87 02 00            Clock OPTICAL, Auto oder 44,1–96 kHz
+19 02 04 87 02 00            Clock OPTICAL, Auto or 44.1–96 kHz
 17 04 80 bb 00 00            Internal Sample Rate 48 kHz
-86 02 02                     COAX-Ausgang AES/EBU
-4a 02 01                     Mixer True Bypass an
+86 02 02                     COAX output AES/EBU
+4a 02 01                     Mixer True Bypass on
 ```
 
-Fehlt an einer externen Quelle das Signal, meldet das Gerät „nicht eingerastet“ (Abschnitt 12).
+If an external source has no signal, the device reports "not locked" (section 12).
 
-### Samplerate in AUDIO I/F
+### Sample rate in AUDIO I/F
 
-Hier gilt nicht `17`, sondern der normale UAC2-Request an Clock Source 1:
+Here `17` does not apply but the standard UAC2 request to Clock Source 1:
 
-| `bmRequestType` | `bRequest` | `wValue` | `wIndex` | Daten |
+| `bmRequestType` | `bRequest` | `wValue` | `wIndex` | Data |
 |---|---|---|---|---|
-| `0x21` | `0x01` (CUR) | `0x0100` | `0x0100` | Rate in Hz, 4 Bytes, little endian |
+| `0x21` | `0x01` (CUR) | `0x0100` | `0x0100` | rate in Hz, 4 bytes, little endian |
 
-Der Windows-Treiber sendet ihn beim Start der Wiedergabe. Der Linux-Treiber `snd-usb-audio` beherrscht diesen Request bereits.
+The Windows driver sends it when playback starts. The Linux driver `snd-usb-audio` already supports this request.
 
 ---
 
-## 11. Im Gerät speichern
+## 11. Save to the device
 
 ```
 a2 01      Save into the unit
 ```
 
-Das Gerät sichert damit seinen **aktuellen** Zustand. Es werden keine Einstellungen mitgeschickt, und eine besondere Antwort kommt nicht.
+With this, the device stores its **current** state. No settings are sent along, and no special reply comes back.
 
-Geprüft ist das für Kompressor und Routing: Beide waren nach dem Aus- und Einschalten ohne Computer-Kommando noch aktiv. Der frühere Speicherstand wird ohne Rückfrage überschrieben, die Sicherheitsabfrage kommt nur vom Panel.
+This has been verified for compressor and routing: both were still active after power-cycling, without any command from the computer. The previously saved state is overwritten without asking; the safety prompt only comes from the panel.
 
 ---
 
-## 12. Status und Meter lesen
+## 12. Reading status and meters
 
-### Ablauf
+### Procedure
 
-1. Abfrage mit `0x1D` senden.
-2. Antwort mit `0x1E` holen, 64 Bytes.
+1. Send the query with `0x1D`.
+2. Fetch the reply with `0x1E`, 64 bytes.
 
-Jede Antwort beginnt mit `a1 03 01 00`, danach folgen Elemente wie in Abschnitt 3. Drei Dinge sind beim Auswerten wichtig:
+Every reply starts with `a1 03 01 00`, followed by elements as in section 3. Three things matter when parsing:
 
-- Der ungenutzte Rest ist mit Nullen gefüllt.
-- Antworten können **mitten in einem Element enden**. Alles davor ist gültig.
-- Liegt nichts Neues vor, kommen nur der Kopf und Nullen.
+- The unused remainder is filled with zeros.
+- Replies can **end in the middle of an element**. Everything before it is valid.
+- If there is nothing new, only the header and zeros come back.
 
-| Abfrage | Zweck | So oft fragt das Panel |
+| Query | Purpose | How often the panel queries |
 |---|---|---|
-| `71 01` | Meter | etwa 40-mal pro Sekunde |
-| `31 01 18 01 1a 01 1b 01 71 01 c1 01` | Status | einmal pro Sekunde |
-| `61 02 04 62 02 <Kanal> b1 01` | Kompressor-Reduktion eines Kanals | etwa 9-mal pro Sekunde |
+| `71 01` | Meters | about 40 times per second |
+| `31 01 18 01 1a 01 1b 01 71 01 c1 01` | Status | once per second |
+| `61 02 04 62 02 <channel> b1 01` | Compressor gain reduction of a channel | about 9 times per second |
 
 ### Status
 
-| Tag | Typ | Bedeutung |
+| Tag | Type | Meaning |
 |---|---|---|
-| `c1` | `02` | Betriebsart: 1 = AUDIO I/F, 2 = MIC PRE, 3 = MIXER |
-| `18` | `04` | aktuelle Samplerate in Hz |
-| `1a` | `02` | aktive Clock-Quelle, Werte wie `19` |
-| `1b` | `02` | Clock: 1 = eingerastet, 0 = nicht eingerastet |
-| `32` | `03` | Firmware-Version × 100 (200 = 2.00) |
-| `33` | `03` | Build-Nummer (53 = „0053“) |
-| `34` | `05` | Gerätename |
-| `35`, `36` | `05` | Datum und Uhrzeit des Firmware-Builds |
-| `12` | `05` | Debug-Text der Firmware, kann ignoriert werden |
+| `c1` | `02` | Mode: 1 = AUDIO I/F, 2 = MIC PRE, 3 = MIXER |
+| `18` | `04` | current sample rate in Hz |
+| `1a` | `02` | active clock source, values as for `19` |
+| `1b` | `02` | Clock: 1 = locked, 0 = not locked |
+| `32` | `03` | firmware version × 100 (200 = 2.00) |
+| `33` | `03` | build number (53 = "0053") |
+| `34` | `05` | device name |
+| `35`, `36` | `05` | date and time of the firmware build |
+| `12` | `05` | firmware debug text, can be ignored |
 
-`32` bis `36` kommen nach der ersten Abfrage mit `31 01`.
+`32` to `36` arrive after the first query with `31 01`.
 
-Ausschnitt einer Antwort: 48 kHz, Quelle INTERNAL, eingerastet, AUDIO I/F.
+Excerpt of a reply: 48 kHz, source INTERNAL, locked, AUDIO I/F.
 
 ```
 18 04 80 bb 00 00 1a 02 01 1b 02 01 c1 02 01
 ```
 
-### Meter und Kompressor-Reduktion
+### Meters and compressor gain reduction
 
-| Tag | Typ | Bedeutung |
+| Tag | Type | Meaning |
 |---|---|---|
-| `72` | `03` | Spitzenpegel des davor genannten Kanals (Block `04`) oder Masters (Block `02`) |
-| `b2` | `03` | Verstärkungsfaktor des Kompressors für den abgefragten Kanal |
+| `72` | `03` | peak level of the preceding channel (block `04`) or master (block `02`) |
+| `b2` | `03` | compressor gain factor for the queried channel |
 
-Beide Werte sind **linear**, 32767 entspricht 0 dB:
+Both values are **linear**, 32767 corresponds to 0 dB:
 
-> **dB = 20 · log10(Wert / 32767)**
+> **dB = 20 · log10(value / 32767)**
 
-| Wert | 32767 | 16092 | 8046 | 3204 | 321 | 32 |
+| Value | 32767 | 16092 | 8046 | 3204 | 321 | 32 |
 |---|---|---|---|---|---|---|
-| dB | 0 | −6,2 | −12,2 | −20,2 | −40,2 | −60,2 |
+| dB | 0 | −6.2 | −12.2 | −20.2 | −40.2 | −60.2 |
 
-- Eine Antwort enthält nur einige Kanäle. Das Gerät liefert sie reihum über mehrere Antworten.
-- Der Kanal-Meter misst **hinter EQ und Kompressor, vor Fader und Mute**.
-- `b2` steht in Ruhe auf 32765, also 0 dB. Ein Wert von 8587 bedeutet 11,6 dB Reduktion.
+- A reply contains only some channels. The device delivers them in turn over several replies.
+- The channel meter measures **after EQ and compressor, before fader and mute**.
+- At rest, `b2` is 32765, i.e. 0 dB. A value of 8587 means 11.6 dB gain reduction.
 
-Antwort mit den Metern der Kanäle 1 bis 4, danach folgen Nullen:
+Reply with the meters of channels 1 to 4, followed by zeros:
 
 ```
 a1 03 01 00 61 02 04 62 02 01 72 03 05 00 61 02 04 62 02 02 72 03 00 00 61 02 04 62 02 03 72 03 00 00 61 02 04 62 02 04 72 03 00 00
@@ -459,156 +459,155 @@ a1 03 01 00 61 02 04 62 02 01 72 03 05 00 61 02 04 62 02 02 72 03 00 00 61 02 04
 
 ---
 
-## 13. Verhalten je Betriebsart
+## 13. Behavior per mode
 
-Die Betriebsart lässt sich nur mit der MODE-Taste am Gerät wechseln, ein USB-Kommando dafür ist nicht bekannt. Reihenfolge: AUDIO I/F → MIXER → MIC PRE → AUDIO I/F.
+The mode can only be changed with the MODE button on the device; no USB command for it is known. Order: AUDIO I/F → MIXER → MIC PRE → AUDIO I/F.
 
 | | AUDIO I/F | MIXER | MIC PRE |
 |---|---|---|---|
-| Wert in `c1` | 1 | 3 | 2 |
-| Audio über USB | ja | nein | nein |
-| Samplerate setzen | UAC2-Request | Tag `17` | nicht untersucht |
-| Solo | über Mute nachbilden | Tag `84` | nicht untersucht |
-| Beim Wechsel dorthin schreibt das Panel | sein Computer-Routing | sein Mixer-Routing | nichts |
+| Value in `c1` | 1 | 3 | 2 |
+| Audio over USB | yes | no | no |
+| Setting the sample rate | UAC2 request | tag `17` | not examined |
+| Solo | emulate through mute | tag `84` | not examined |
+| When switching to it, the panel writes | its computer routing | its mixer routing | nothing |
 
-Beim Aus- und Einschalten blieb die Betriebsart in beiden Versuchen erhalten.
-
----
-
-## 14. Hinweise für einen Treiber
-
-- **Zustand selbst führen.** Der Mixer-Zustand ist nicht lesbar. Das Panel schreibt deshalb beim Start seinen eigenen Stand komplett ins Gerät. Ein Treiber kann das genauso machen, überschreibt dann aber den im Gerät geladenen Stand.
-- **Blöcke vollständig senden.** EQ-Band, Kompressor, AUX-Send und Reverb sendet das Panel immer als Ganzes. Ob das Gerät auch Einzelwerte annimmt, ist nicht geprüft.
-- **Solo in AUDIO I/F nachbilden.** Alle anderen Kanäle stumm schalten und deren vorherige Mute-Zustände merken, um sie danach wiederherzustellen.
-- **Betriebsart überwachen.** Der Wechsel wird nur auf Abfrage gemeldet. Danach das passende Routing neu senden.
-- **Aufnahme liegt hinter dem Kompressor.** Seine Einstellung landet also auch auf der USB-Aufnahme (gemessen an Kanal 9).
-- **Aufnahme braucht Wiedergabe.** Das Gerät liefert nur Aufnahmedaten, während auch die Wiedergabe läuft. Einzelheiten und Kernel-Patches: `../projekt/DokuDriverUS20x20.md`.
-- **Speichern nur auf Wunsch.** `a2 01` nicht nach jeder Änderung senden, weil es den gespeicherten Stand überschreibt.
-- **Verwandtes Gerät.** Das US-16x08 nutzt dieselben Requests und dasselbe Nachrichtenformat. `../referenz/mixer_us16x08.c` ist deshalb eine gute Vorlage.
-
-**Beim Panelstart** sendet das Panel zusätzlich `8a 02 01`. Der Zweck ist unklar, vermutlich meldet es sich damit an. Ob das Gerät Kommandos auch ohne diese Nachricht annimmt, muss der erste Linux-Test zeigen.
+When power-cycling, the mode was retained in both attempts.
 
 ---
 
-## 15. Was noch offen ist
+## 14. Notes for a driver
 
-| Frage | Stand |
+- **Keep the state yourself.** The mixer state cannot be read. That is why the panel writes its own state completely to the device at startup. A driver can do the same, but then overwrites the state loaded in the device.
+- **Send blocks completely.** The panel always sends EQ band, compressor, AUX send and reverb as a whole. Whether the device also accepts individual values has not been tested.
+- **Emulate solo in AUDIO I/F.** Mute all other channels and remember their previous mute states to restore them afterwards.
+- **Monitor the mode.** The change is only reported when queried. Afterwards, resend the matching routing.
+- **Capture comes after the compressor.** Its setting therefore also ends up in the USB capture (measured on channel 9).
+- **Capture needs playback.** The device only delivers capture data while playback is also running. Details and kernel patches: `driver/docs/DRIVER.md`.
+- **Save only on request.** Do not send `a2 01` after every change, because it overwrites the saved state.
+- **Related device.** The US-16x08 uses the same requests and the same message format. `sound/usb/mixer_us16x08.c` in the Linux kernel is therefore a good template.
+
+**At panel startup** the panel also sends `8a 02 01`. Its purpose is unclear; presumably it registers itself with it. Whether the device accepts commands without this message too has to be shown by the first Linux test.
+
+---
+
+## 15. Open questions
+
+| Question | Status |
 |---|---|
-| Funktionieren die Kommandos aus einem eigenen Programm? | **Ja**, unter Linux mit pyusb geprüft am 22.12.2026 (siehe Abschnitt 17) |
-| Wofür steht `8a 02 01`? | unbekannt. **Nicht nötig:** Das Gerät nimmt Abfragen und Kommandos auch ohne diese Nachricht an |
-| Lassen sich Mixer-Werte doch auslesen? | Das Panel versucht es nie |
-| Meter des Stereo-Masters | Gleiche Umrechnung wie die Kanäle, gemessen in AUDIO I/F |
-| Liegt der Kanal-Meter vor oder hinter dem EQ? | **hinter dem EQ** (HIGH MID +12 dB bei 1 kHz hebt den Kanal-Meter um 12 dB) |
-| Verwirft das Gerät ungespeicherte Änderungen beim Ausschalten? | **Ja**. Nach dem Aus- und Einschalten gilt wieder der gespeicherte Stand (Abschnitt 17) |
-| Internal Sample Rate über 48 kHz | Das Panel bietet bis 192 kHz an, gemessen sind 44,1 und 48 kHz |
-| Scene laden im Panel | nicht mitgeschnitten |
-| 96 kHz unter Windows | Der Treiber sendete trotzdem 48 kHz, Ursache unbekannt |
+| Do the commands work from a program of our own? | **Yes**, verified on Linux with pyusb on 2026-12-22 (see section 17) |
+| What does `8a 02 01` stand for? | unknown. **Not needed:** the device accepts queries and commands without this message too |
+| Can mixer values be read back after all? | The panel never tries |
+| Meter of the stereo master | Same conversion as the channels, measured in AUDIO I/F |
+| Is the channel meter before or after the EQ? | **after the EQ** (HIGH MID +12 dB at 1 kHz raises the channel meter by 12 dB) |
+| Does the device discard unsaved changes at power-off? | **Yes**. After power-cycling, the saved state applies again (section 17) |
+| Internal Sample Rate above 48 kHz | The panel offers up to 192 kHz; 44.1 and 48 kHz have been measured |
+| Loading a scene in the panel | not captured |
+| 96 kHz on Windows | The driver still sent 48 kHz, cause unknown |
 
 ---
 
-## 16. Alle Tags auf einen Blick
+## 16. All tags at a glance
 
-| Tag | Typ | Bedeutung | Bereich | Abschnitt |
+| Tag | Type | Meaning | Scope | Section |
 |---|---|---|---|---|
-| `12` | `05` | Debug-Text (Antwort) | global | 12 |
+| `12` | `05` | debug text (reply) | global | 12 |
 | `17` | `04` | Internal Sample Rate | global | 10 |
-| `18` | `01` / `04` | Samplerate: Abfrage / Antwort | global | 12 |
-| `19` | `02` | Clock-Quelle | global | 10 |
-| `1a` | `01` / `02` | aktive Clock-Quelle: Abfrage / Antwort | global | 12 |
-| `1b` | `01` / `02` | Clock eingerastet: Abfrage / Antwort | global | 12 |
-| `31` | `01` | Geräteinfo abfragen | global | 12 |
-| `32`–`36` | `03`, `05` | Version, Build, Name, Datum, Uhrzeit (Antwort) | global | 12 |
-| `41` | `01` | Quelle festlegen | Routing, AUX | 7, 9 |
-| `42` | `01` | Ziel festlegen | Routing, AUX | 7, 9 |
-| `43` | `01` | Abschluss der Routing-Nachricht | Routing | 9 |
-| `44` | `02` | AUX-Abgriff | AUX | 7 |
-| `45` | `02` | AUX-Pegel | AUX | 7 |
-| `46` | `01` | Abschluss der AUX-Nachricht | AUX | 7 |
+| `18` | `01` / `04` | sample rate: query / reply | global | 12 |
+| `19` | `02` | clock source | global | 10 |
+| `1a` | `01` / `02` | active clock source: query / reply | global | 12 |
+| `1b` | `01` / `02` | clock locked: query / reply | global | 12 |
+| `31` | `01` | query device info | global | 12 |
+| `32`–`36` | `03`, `05` | version, build, name, date, time (reply) | global | 12 |
+| `41` | `01` | set source | routing, AUX | 7, 9 |
+| `42` | `01` | set target | routing, AUX | 7, 9 |
+| `43` | `01` | terminator of the routing message | routing | 9 |
+| `44` | `02` | AUX tap | AUX | 7 |
+| `45` | `02` | AUX level | AUX | 7 |
+| `46` | `01` | terminator of the AUX message | AUX | 7 |
 | `47` | `02` | Reverb RETURN | global | 8 |
-| `48` | `02` | Reverb an/aus | global | 8 |
+| `48` | `02` | reverb on/off | global | 8 |
 | `49` | `02` | Computer Out to Stereo BUS | global | 9 |
 | `4a` | `02` | Mixer True Bypass | global | 10 |
-| `51`–`55` | `02` | EQ: Band, Gain, Frequenz, Q, an/aus | Kanal | 5.2 |
-| `61` | `02` | Block | Adresse | 4 |
-| `62` | `02` | Nummer | Adresse | 4 |
-| `71` | `01` | Meter abfragen | global | 12 |
-| `72` | `03` | Meterwert (Antwort) | Kanal, Master | 12 |
-| `81` | `02` | Fader | Kanal, Master | 5.1, 6 |
-| `82` | `02` | Pan | Kanal | 5.1 |
-| `83` | `02` | Mute | Kanal, Master | 5.1, 6 |
-| `84` | `02` | Solo, nur MIXER | Kanal | 5.1 |
-| `85` | `02` | Phase | Kanal | 5.1 |
-| `86` | `02` | COAX-Ausgangsformat | global | 10 |
-| `87` | `02` | Bereich bei Clock OPTICAL | global | 10 |
-| `8a` | `02` | unbekannt, nur beim Panelstart | global | 14 |
-| `91`–`95` | `02` | Kompressor: Threshold, Ratio, Attack, Release, Gain | Kanal | 5.3 |
-| `96` | `02` | Link | Kanal | 5.3 |
-| `97` | `02` | Kompressor an/aus | Kanal | 5.3 |
-| `a1` | `03` | Kopf jeder Antwort | – | 12 |
+| `51`–`55` | `02` | EQ: band, gain, frequency, Q, on/off | channel | 5.2 |
+| `61` | `02` | block | address | 4 |
+| `62` | `02` | number | address | 4 |
+| `71` | `01` | query meters | global | 12 |
+| `72` | `03` | meter value (reply) | channel, master | 12 |
+| `81` | `02` | fader | channel, master | 5.1, 6 |
+| `82` | `02` | pan | channel | 5.1 |
+| `83` | `02` | mute | channel, master | 5.1, 6 |
+| `84` | `02` | solo, MIXER only | channel | 5.1 |
+| `85` | `02` | polarity | channel | 5.1 |
+| `86` | `02` | COAX output format | global | 10 |
+| `87` | `02` | range for clock OPTICAL | global | 10 |
+| `8a` | `02` | unknown, only at panel startup | global | 14 |
+| `91`–`95` | `02` | compressor: threshold, ratio, attack, release, gain | channel | 5.3 |
+| `96` | `02` | link | channel | 5.3 |
+| `97` | `02` | compressor on/off | channel | 5.3 |
+| `a1` | `03` | header of every reply | – | 12 |
 | `a2` | `01` | Save into the unit | global | 11 |
-| `b1` | `01` | Kompressor-Reduktion abfragen | Kanal | 12 |
-| `b2` | `03` | Kompressor-Reduktion (Antwort) | Kanal | 12 |
-| `c1` | `01` / `02` | Betriebsart: Abfrage / Antwort | global | 12 |
-| `d1`–`d4` | `02` | Reverb: Typ, Pre Delay, Zeit, Diffusion | global | 8 |
-| `d5` | `01` | Abschluss der Reverb-Nachricht | global | 8 |
+| `b1` | `01` | query compressor gain reduction | channel | 12 |
+| `b2` | `03` | compressor gain reduction (reply) | channel | 12 |
+| `c1` | `01` / `02` | mode: query / reply | global | 12 |
+| `d1`–`d4` | `02` | reverb: type, pre delay, time, diffusion | global | 8 |
+| `d5` | `01` | terminator of the reverb message | global | 8 |
 
 ---
 
-## 17. Messungen unter Linux (22.12.2026)
+## 17. Measurements on Linux (2026-12-22)
 
-**Aufbau:**
-- Betriebsart AUDIO I/F, 48 kHz, Firmware 2.00.
-- Kabel LINE OUT 3 → LINE IN 9.
-- Testton 1 kHz mit −12 dBFS über ALSA auf Computer 3.
-- Gesendet mit `us20x20/transport.py`, gemessen über die Meter von Kanal 9 und Master L/R.
-- Ablauf: `tools/probe_all.py`. Im letzten Lauf entsprachen 53 von 54 Schritten der Erwartung. Die Ausnahme war eine falsche Erwartung: Direktsignal und Hall löschen sich bei 1 kHz teilweise aus. Die Erwartung ist inzwischen korrigiert.
+**Setup:**
+- Mode AUDIO I/F, 48 kHz, firmware 2.00.
+- Cable LINE OUT 3 → LINE IN 9.
+- Test tone 1 kHz at −12 dBFS through ALSA on computer 3.
+- Sent with `us20x20/transport.py`, measured through the meters of channel 9 and master L/R.
+- Procedure: `tools/probe_all.py`. In the last run, 53 of 54 steps matched the expectation. The exception was a wrong expectation: direct signal and reverb partly cancel each other at 1 kHz. The expectation has since been corrected.
 
-**Antworten:**
-- Die Antworten kommen aus einer **Warteschlange**. Ein Lesevorgang liefert die ältesten Antworten, oft noch die auf eine frühere Abfrage.
-- Ein Element, das nicht mehr in die 64 Bytes passt, kommt im nächsten Lesevorgang vollständig.
-- Hinter einem Abschluss `00 00` können Reste älterer Antworten stehen. Sie gelten nicht.
-- Eine Abfrage `71 01` liefert in zwei Antworten einen vollen Umlauf aus 20 Kanälen und Master L/R.
-- `8a 02 01` ist nicht nötig.
+**Replies:**
+- Replies come from a **queue**. A read returns the oldest replies, often still those to an earlier query.
+- An element that no longer fits into the 64 bytes arrives complete in the next read.
+- After a terminator `00 00` there can be leftovers of older replies. They are not valid.
+- One query `71 01` returns a full cycle of 20 channels and master L/R in two replies.
+- `8a 02 01` is not needed.
 
-**Kanalzug:**
+**Channel strip:**
 
-| Parameter | Ergebnis |
+| Parameter | Result |
 |---|---|
-| Kanal 9 bei Fader 0 dB und Pan C | Master −15,2 dB je Seite: Die Pan-Mitte senkt um 3 dB |
-| Fader −10 dB | Master −10 dB, Kanal-Meter unverändert (der Meter liegt vor dem Fader) |
-| Pan L20 / R20 | volle Seite −12,2 dB, Gegenseite −76 dB bei L20, −53 dB bei R20 |
-| Mute | Master −∞, **auch die PRE-AUX-Sends werden stumm** |
-| Phase | Der Spitzenpegel bleibt unverändert |
-| EQ HIGH MID oder LOW MID +12 dB bei 1 kHz, Q 1 | +12,0 dB; −12 dB ergibt −12,0 dB |
-| EQ HIGH +12 dB bei 1,7 kHz (Shelf) | +6,8 dB bei 1 kHz |
-| Low Cut bei 1,6 kHz | −8,8 dB bei 1 kHz |
-| EQ aus (`55 02 00`) | Die Werte der Bänder wirken nicht |
-| Kompressor Gain +6, Ratio 1:1 | +6,0 dB |
-| Kompressor −20 dB, 4:1 | −17,9 dB (rechnerisch −18 dB) |
+| Channel 9 at fader 0 dB and pan C | Master −15.2 dB per side: the pan center lowers by 3 dB |
+| Fader −10 dB | Master −10 dB, channel meter unchanged (the meter is before the fader) |
+| Pan L20 / R20 | full side −12.2 dB, opposite side −76 dB at L20, −53 dB at R20 |
+| Mute | Master −∞, **the PRE AUX sends are muted too** |
+| Polarity | The peak level stays unchanged |
+| EQ HIGH MID or LOW MID +12 dB at 1 kHz, Q 1 | +12.0 dB; −12 dB gives −12.0 dB |
+| EQ HIGH +12 dB at 1.7 kHz (shelf) | +6.8 dB at 1 kHz |
+| Low Cut at 1.6 kHz | −8.8 dB at 1 kHz |
+| EQ off (`55 02 00`) | The band values have no effect |
+| Compressor gain +6, ratio 1:1 | +6.0 dB |
+| Compressor −20 dB, 4:1 | −17.9 dB (calculated −18 dB) |
 
-**Master:** Fader −10 dB ergibt −10 dB. Mute schaltet beide Seiten auf −∞.
+**Master:** fader −10 dB gives −10 dB. Mute sets both sides to −∞.
 
-**Computer Out to Stereo BUS:** Computer 3 kommt mit −12,0 dB nur auf Master L, also ungerade links.
+**Computer Out to Stereo BUS:** computer 3 arrives at −12.0 dB on master L only, i.e. odd channels go left.
 
-**AUX und Reverb:**
-- **AUX 1 → Reverb → RETURN → Master** funktioniert. AUX-Send, AUX MASTER und RETURN wirken jeweils dB-genau.
-- Mit RETURN aus (`48 02 00`) bleibt der Master still.
-- Mit STUDIO liegt der Hall links etwa 10 dB höher als rechts.
-- POST hängt am Fader: Bei Fader −∞ kommt nichts an.
-- AUX 2–4 speisen keinen Reverb.
-- Die AUX-Ausgänge 2–4 sind nicht gemessen. Ein Ausgang auf einen AUX-Bus würde mit dem Kabel eine Rückkopplung bilden.
+**AUX and reverb:**
+- **AUX 1 → reverb → RETURN → master** works. AUX send, AUX MASTER and RETURN each act accurately to the dB.
+- With RETURN off (`48 02 00`) the master stays silent.
+- With STUDIO, the reverb on the left is about 10 dB higher than on the right.
+- POST depends on the fader: at fader −∞ nothing arrives.
+- AUX 2–4 do not feed the reverb.
+- The AUX outputs 2–4 have not been measured. An output assigned to an AUX bus would create a feedback loop with the cable.
 
-**Routing:** LINE OUT 3 ← Computer 4 macht Kanal 9 still, ← Computer 3 stellt ihn wieder her.
+**Routing:** LINE OUT 3 ← computer 4 silences channel 9, ← computer 3 restores it.
 
-**Mixer True Bypass an:**
-- Der Kompressor von Kanal 9 (−32 dB, ∞:1) wirkte nicht mehr, Kanal 9 zeigte −12,2 dB.
-- Der Master zeigte weiter −15,2 dB.
-- Beim Ausschalten wirkte der Kompressor wieder.
+**Mixer True Bypass on:**
+- The compressor of channel 9 (−32 dB, ∞:1) no longer had an effect; channel 9 showed −12.2 dB.
+- The master still showed −15.2 dB.
+- When switched off, the compressor took effect again.
 
-**Ohne Messung gesendet:** COAX-Format und Clock INTERNAL. Das Gerät blieb eingerastet.
+**Sent without measurement:** COAX format and clock INTERNAL. The device stayed locked.
 
-**Ungespeicherte Änderungen gehen beim Ausschalten verloren.**
-- Kompressor Kanal 9 auf −32 dB und ∞:1 gestellt, ohne `a2 01` zu senden: Kanal 9 zeigte −31,9 dB.
-- Nach dem Aus- und Einschalten, ohne Kommando: wieder −12,2 dB.
-- Das Gerät lädt also beim Start den gespeicherten Stand. Eine App muss ihren Stand nach jedem Einschalten neu schreiben oder gezielt speichern.
-
+**Unsaved changes are lost at power-off.**
+- Compressor of channel 9 set to −32 dB and ∞:1 without sending `a2 01`: channel 9 showed −31.9 dB.
+- After power-cycling, without any command: −12.2 dB again.
+- So the device loads the saved state at startup. An app has to write its state again after every power-on or save it deliberately.

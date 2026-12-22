@@ -1,10 +1,10 @@
-"""Dateien der App unter ~/.config/us20x20/ (oder US20X20_CONFIG):
+"""Files of the app under ~/.config/us20x20/ (or US20X20_CONFIG):
 
-  state.json        aktueller Mixer-Stand, verzögert gespeichert
-  szenen/<Name>.json gespeicherte Szenen
-  config.json       PIN-Hash, Port, Startverhalten
+  state.json         current mixer state, saved with a delay
+  scenes/<name>.json saved scenes (older versions used the folder name "szenen"; it is renamed on first use)
+  config.json        PIN hash, port, startup behavior
 
-Geschrieben wird immer über eine temporäre Datei und rename, damit ein Absturz keine halbe Datei hinterlässt.
+Files are always written through a temporary file and rename, so a crash never leaves a half-written file.
 """
 from __future__ import annotations
 
@@ -20,8 +20,8 @@ import time
 
 from .state import MixerState
 
-START_WRITE = "write"           # App-Stand nach dem Verbinden ins Gerät schreiben
-START_KEEP = "keep"         # Gerät unverändert lassen
+START_WRITE = "write"           # write the app state to the device after connecting
+START_KEEP = "keep"         # leave the device unchanged
 DEFAULT_CONFIG = {"port": 8020, "host": "0.0.0.0", "start": START_KEEP, "pin_hash": None}
 SCENE_NAME = re.compile(r"^[\w äöüÄÖÜß.,()+-]{1,40}$")
 
@@ -55,7 +55,7 @@ def read_json(path: pathlib.Path, default=None):
 # --- PIN ---------------------------------------------------------------------------------------
 def hash_pin(pin: str) -> str:
     if not re.fullmatch(r"\d{4,12}", pin):
-        raise ValueError("PIN: 4 bis 12 Ziffern")
+        raise ValueError("PIN: 4 to 12 digits")
     salt = secrets.token_bytes(16)
     h = hashlib.scrypt(pin.encode(), salt=salt, n=2 ** 14, r=8, p=1)
     return f"scrypt${salt.hex()}${h.hex()}"
@@ -74,7 +74,7 @@ def check_pin(pin: str, stored: str | None) -> bool:
     return hmac.compare_digest(calc.hex(), h)
 
 
-# --- Ablage ------------------------------------------------------------------------------------
+# --- Storage -----------------------------------------------------------------------------------
 class Store:
     def __init__(self, directory: pathlib.Path | None = None, delay: float = 1.0):
         self.dir = pathlib.Path(directory) if directory else config_dir()
@@ -89,9 +89,12 @@ class Store:
 
     @property
     def scene_dir(self):
-        return self.dir / "szenen"
+        new, old = self.dir / "scenes", self.dir / "szenen"
+        if old.is_dir() and not new.exists():        # folder name of older versions
+            old.rename(new)
+        return new
 
-    # Konfiguration
+    # Configuration
     def load_config(self) -> dict:
         cfg = dict(DEFAULT_CONFIG)
         cfg.update(read_json(self.dir / "config.json", {}) or {})
@@ -106,7 +109,7 @@ class Store:
         cfg["pin_hash"] = hash_pin(pin)
         self.save_config(cfg)
 
-    # Zustand
+    # State
     def load_state(self) -> MixerState:
         obj = read_json(self.state_file)
         if obj is None:
@@ -125,7 +128,7 @@ class Store:
             write_json(self.state_file, {"mixer": st.to_json(), "unsaved": st.unsaved})
 
     def save_state_later(self, st: MixerState):
-        """Verzögert speichern: viele Fader-Bewegungen ergeben einen Schreibvorgang."""
+        """Save with a delay: many fader moves result in one write."""
         with self._lock:
             self._pending = st
             if self._timer is None:
@@ -146,10 +149,10 @@ class Store:
             t.cancel()
         self._flush()
 
-    # Szenen
+    # Scenes
     def _scene_path(self, name: str) -> pathlib.Path:
         if not isinstance(name, str) or not SCENE_NAME.match(name) or name.strip(". ") != name.strip():
-            raise ValueError("Szenenname: 1–40 Zeichen, Buchstaben, Ziffern, Leerzeichen und .,()+-_")
+            raise ValueError("scene name: 1–40 characters, letters, digits, spaces and .,()+-_")
         return self.scene_dir / f"{name.strip()}.json"
 
     def list_scenes(self) -> list[dict]:
@@ -157,11 +160,11 @@ class Store:
             return []
         out = []
         for p in sorted(self.scene_dir.glob("*.json")):
-            out.append({"name": p.stem, "geaendert": int(p.stat().st_mtime)})
+            out.append({"name": p.stem, "modified": int(p.stat().st_mtime)})
         return out
 
     def save_scene(self, name: str, st: MixerState):
-        write_json(self._scene_path(name), {"mixer": st.to_json(), "gespeichert": int(time.time())})
+        write_json(self._scene_path(name), {"mixer": st.to_json(), "saved": int(time.time())})
 
     def load_scene(self, name: str) -> MixerState:
         obj = read_json(self._scene_path(name))

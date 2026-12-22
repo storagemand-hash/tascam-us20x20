@@ -1,21 +1,21 @@
-Versionen – TASCAM US-20x20 Protokollanalyse
-Stand: 21.12.2026
+Versions – TASCAM US-20x20 protocol analysis
+As of: 2026-12-21
 
-Gerät
-  Modell:        TASCAM US-20x20, USB-ID 0644:8053
-  Firmware:      2.00 0053 seit 21.12.2026 ~22:08 (Build 'Aug 30 2016 08:37:07')
-  vorher:        1.02 (im Settings Panel, Seite INTERFACE, bestätigt)
-                 Gerätemeldung: Tag 0x32 = 0x0066 (102), Tag 0x33 = 0x0033 (51),
-                 Build 'Nov 13 2015 13:36:03'
-  Firmware-Update auf 2.00: durchgeführt 21.12.2026 (US-20x20_win_fw_v200.zip). Mitschnitte 1.02 in mitschnitte\fw102, 2.00 in mitschnitte\fw200
+Device
+  Model:         TASCAM US-20x20, USB ID 0644:8053
+  Firmware:      2.00 0053 since 2026-12-21 ~22:08 (build 'Aug 30 2016 08:37:07')
+  previously:    1.02 (confirmed in the Settings Panel, page INTERFACE)
+                 Device report: tag 0x32 = 0x0066 (102), tag 0x33 = 0x0033 (51),
+                 build 'Nov 13 2015 13:36:03'
+  Firmware update to 2.00: done 2026-12-21 (US-20x20_win_fw_v200.zip). Captures for 1.02 in mitschnitte\fw102, 2.00 in mitschnitte\fw200
 
-Windows-VM (win10-tascam)
-  System:        Windows 10 22H2, deutsch (Win10_22H2_German_x64v1.iso)
-  Tascam:        Treiber + Settings Panel V4.00 (TASCAM_US-20x20_4.00.exe aus US-20x20_win_sp_v400.zip)
+Windows VM (win10-tascam)
+  System:        Windows 10 22H2, German (Win10_22H2_German_x64v1.iso)
+  Tascam:        driver + Settings Panel V4.00 (TASCAM_US-20x20_4.00.exe from US-20x20_win_sp_v400.zip)
   virtio-win:    0.1.302
-  Snapshots:     basis (21.12.2026 21:24), clean (21.12.2026 21:46, damals Firmware 1.02)
+  Snapshots:     basis (2026-12-21 21:24), clean (2026-12-21 21:46, firmware 1.02 at the time)
 
 Host
-  System:        Ubuntu 26.04.1 LTS, Kernel 7.0.0-30-generic
+  System:        Ubuntu 26.04.1 LTS, kernel 7.0.0-30-generic
   QEMU 10.2.1, libvirt 12.0.0, Wireshark/tshark 4.6.4
-  Gerät am Host: Bus 4 (usbmon4)
+  Device on host: bus 4 (usbmon4)

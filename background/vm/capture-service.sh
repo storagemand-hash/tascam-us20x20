@@ -1,58 +1,58 @@
 #!/usr/bin/env bash
-# Mitschnitt-Dienst auf dem Host: führt Mitschnitt-Aufträge aus der VM aus.
+# Capture service on the host: runs capture requests from the VM.
 #
-# Die VM (Claude Code) legt in Z:\auftraege\ eine Datei NAME.auftrag an, Inhalt: Dauer in Sekunden.
-# Der Dienst startet dann dumpcap auf usbmon4 und schreibt
-#   NAME.laeuft   sobald der Mitschnitt läuft (erst dann die Aktion im Panel ausführen)
-#   NAME.fertig   wenn er beendet ist (Inhalt: dumpcap-Zusammenfassung)
-#   NAME.fehler   bei ungültigem Auftrag oder dumpcap-Fehler
-# Die Datei landet in ~/tascam-data/windows-uebergabe/mitschnitte/NAME.pcapng (= Z:\windows-uebergabe\mitschnitte\).
+# The VM (Claude Code) creates a file NAME.request in Z:\auftraege\, content: duration in seconds.
+# The service then starts dumpcap on usbmon4 and writes
+#   NAME.running  as soon as the capture is running (only then perform the action in the panel)
+#   NAME.done     when it has finished (content: dumpcap summary)
+#   NAME.error    on an invalid request or a dumpcap error
+# The file ends up in ~/tascam-data/windows-uebergabe/mitschnitte/NAME.pcapng (= Z:\windows-uebergabe\mitschnitte\).
 #
-# Start (als normaler Benutzer, kein sudo):  bash ~/Documents/capture-service.sh
-# Beenden: Strg+C
+# Start (as a normal user, no sudo):  bash ~/Documents/capture-service.sh
+# Stop: Ctrl+C
 set -uo pipefail
 
-DATEN="$HOME/tascam-data"
-AUF="$DATEN/auftraege"
-ZIEL="$DATEN/windows-uebergabe/mitschnitte"
+DATA="$HOME/tascam-data"
+REQUESTS="$DATA/auftraege"
+TARGET="$DATA/windows-uebergabe/mitschnitte"
 IFACE="${IFACE:-usbmon4}"
-mkdir -p "$AUF" "$ZIEL"
+mkdir -p "$REQUESTS" "$TARGET"
 
-echo "Mitschnitt-Dienst: Aufträge in $AUF, Schnittstelle $IFACE. Beenden mit Strg+C."
+echo "Capture service: requests in $REQUESTS, interface $IFACE. Stop with Ctrl+C."
 while true; do
-  for f in "$AUF"/*.auftrag; do
+  for f in "$REQUESTS"/*.request; do
     [ -e "$f" ] || continue
-    name=$(basename "$f" .auftrag)
-    dauer=$(tr -dc '0-9' < "$f" | head -c 4)
+    name=$(basename "$f" .request)
+    duration=$(tr -dc '0-9' < "$f" | head -c 4)
     rm -f "$f"
-    if ! [[ "$name" =~ ^[A-Za-z0-9_.+-]{1,80}$ ]] || [ -z "$dauer" ] || [ "$dauer" -lt 1 ] || [ "$dauer" -gt 900 ]; then
-      echo "ungültiger Auftrag: '$name' Dauer '$dauer' (Name: A-Z a-z 0-9 _ . + -, Dauer 1–900 s)" > "$AUF/$name.fehler"
-      echo "$(date +%T) ungültig: $name"
+    if ! [[ "$name" =~ ^[A-Za-z0-9_.+-]{1,80}$ ]] || [ -z "$duration" ] || [ "$duration" -lt 1 ] || [ "$duration" -gt 900 ]; then
+      echo "invalid request: '$name' duration '$duration' (name: A-Z a-z 0-9 _ . + -, duration 1–900 s)" > "$REQUESTS/$name.error"
+      echo "$(date +%T) invalid: $name"
       continue
     fi
-    datei="$ZIEL/$name.pcapng"
-    if [ -e "$datei" ]; then
-      echo "Datei existiert schon: $datei – anderen Namen wählen" > "$AUF/$name.fehler"
-      echo "$(date +%T) existiert schon: $name"
+    file="$TARGET/$name.pcapng"
+    if [ -e "$file" ]; then
+      echo "File already exists: $file – choose another name" > "$REQUESTS/$name.error"
+      echo "$(date +%T) already exists: $name"
       continue
     fi
-    echo "$(date +%T) Start: $name ($dauer s)"
-    dumpcap -q -i "$IFACE" -a "duration:$dauer" -w "$datei" > "$AUF/$name.log" 2>&1 &
+    echo "$(date +%T) start: $name ($duration s)"
+    dumpcap -q -i "$IFACE" -a "duration:$duration" -w "$file" > "$REQUESTS/$name.log" 2>&1 &
     pid=$!
     sleep 1
     if kill -0 "$pid" 2>/dev/null; then
-      date +%FT%T > "$AUF/$name.laeuft"
+      date +%FT%T > "$REQUESTS/$name.running"
     fi
     if wait "$pid"; then
-      chmod 644 "$datei"
-      info=$(grep -o 'Packets captured: [0-9]*' "$AUF/$name.log")
-      mv "$AUF/$name.log" "$AUF/$name.fertig"
-      echo "$(date +%T) fertig: $name ($info)"
+      chmod 644 "$file"
+      info=$(grep -o 'Packets captured: [0-9]*' "$REQUESTS/$name.log")
+      mv "$REQUESTS/$name.log" "$REQUESTS/$name.done"
+      echo "$(date +%T) done: $name ($info)"
     else
-      mv "$AUF/$name.log" "$AUF/$name.fehler"
-      echo "$(date +%T) FEHLER: $name"
+      mv "$REQUESTS/$name.log" "$REQUESTS/$name.error"
+      echo "$(date +%T) ERROR: $name"
     fi
-    rm -f "$AUF/$name.laeuft"
+    rm -f "$REQUESTS/$name.running"
   done
   sleep 0.5
 done

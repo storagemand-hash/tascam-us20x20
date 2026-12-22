@@ -1,198 +1,198 @@
-# Tascam US-20x20 – Analyse-Setup mit Windows-10-VM
+# TASCAM US-20x20 – analysis setup with a Windows 10 VM
 
-Ziel: Das Steuerprotokoll des Tascam US-20x20 komplett erfassen. Claude Code läuft **in** der Windows-VM, bedient das Settings Panel und schneidet den USB-Verkehr mit USBPcap mit. Die Init-Sequenz beim Booten wird zusätzlich auf dem Ubuntu-Host mit usbmon aufgezeichnet.
+Goal: capture the complete control protocol of the TASCAM US-20x20. Claude Code runs **inside** the Windows VM, operates the Settings Panel and captures the USB traffic with USBPcap. The init sequence at boot is additionally recorded on the Ubuntu host with usbmon.
 
 ```
-Ubuntu-Host (KVM/libvirt, usbmon, Samba-Freigabe)
- └── Windows-10-VM
-      ├── Tascam-Treiber + Settings Panel
+Ubuntu host (KVM/libvirt, usbmon, Samba share)
+ └── Windows 10 VM
+      ├── TASCAM driver + Settings Panel
       ├── Wireshark + USBPcap
-      ├── Python (Screenshots, Klicks)
-      └── Claude Code (arbeitet in C:\tascam)
- Tascam US-20x20 ── USB-Passthrough ──► VM
+      ├── Python (screenshots, clicks)
+      └── Claude Code (works in C:\tascam)
+ TASCAM US-20x20 ── USB passthrough ──► VM
 ```
 
-**Grundregel:** Die Reihenfolge unten ist absichtlich so gewählt. Bitte keine Schritte vorziehen, vor allem den Tascam-Treiber nicht vor Windows Update.
+**Basic rule:** The order below is chosen on purpose. Please do not move steps forward, especially do not install the TASCAM driver before Windows Update.
 
 ---
 
-## Teil A – Ubuntu-Host
+## Part A – Ubuntu host
 
-### A1. Pakete und Rechte
+### A1. Packages and permissions
 ```bash
 sudo apt install qemu-kvm libvirt-daemon-system virt-manager wireshark samba
-sudo usermod -aG libvirt,wireshark $USER        # danach ab- und wieder anmelden
+sudo usermod -aG libvirt,wireshark $USER        # then log out and back in
 ```
 sudo apt install -y qemu-system-x86 libvirt-daemon-system libvirt-clients bridge-utils virt-manager
-Gruppe »wireshark« existiert nicht.
+Group »wireshark« does not exist.
 
 
 
 
-### A2. usbmon für Init-Mitschnitte
+### A2. usbmon for init captures
 ```bash
 sudo modprobe usbmon
 echo usbmon | sudo tee /etc/modules-load.d/usbmon.conf
 echo 'SUBSYSTEM=="usbmon", GROUP="wireshark", MODE="0640"' | sudo tee /etc/udev/rules.d/99-usbmon.rules
 sudo udevadm control --reload && sudo udevadm trigger
 ```
-Die Bus-Nummer des Geräts findest du mit `lsusb | grep 0644` (TEAC). Dort steht die Zeile mit `Bus 00X`.
+You find the bus number of the device with `lsusb | grep 0644` (TEAC). The line there shows `Bus 00X`.
 
-### A3. Ablageordner außerhalb der VM (wichtig!)
-Mitschnitte und Ergebnisse dürfen **nicht** in der VM liegen. Ein Zurücksetzen auf einen Snapshot würde sie sonst löschen.
+### A3. Storage folder outside the VM (important!)
+Captures and results must **not** be stored in the VM. Reverting to a snapshot would otherwise delete them.
 ```bash
 mkdir -p ~/tascam-data
 sudo smbpasswd -a $USER
 ```
-Am Ende von `/etc/samba/smb.conf` anhängen:
+Append to the end of `/etc/samba/smb.conf`:
 ```
 [tascam]
-   path = /home/DEINNAME/tascam-data
-   valid users = DEINNAME
+   path = /home/YOURNAME/tascam-data
+   valid users = YOURNAME
    read only = no
    interfaces = virbr0
    bind interfaces only = yes
 ```
-Danach `sudo systemctl restart smbd`. Durch `interfaces = virbr0` ist die Freigabe nur für VMs erreichbar und nicht im LAN.
+Then `sudo systemctl restart smbd`. With `interfaces = virbr0` the share is only reachable for VMs and not on the LAN.
 
-### A4. Windows-10-ISO und virtio-Treiber besorgen
-- Windows-10-ISO (22H2) von Microsoft; du brauchst eine gültige Lizenz.
-- `virtio-win.iso` aus dem Fedora-Projekt (stable). Nur nötig, wenn du in A5 virtio verwendest.
+### A4. Get the Windows 10 ISO and the virtio drivers
+- Windows 10 ISO (22H2) from Microsoft; you need a valid license.
+- `virtio-win.iso` from the Fedora project (stable). Only needed if you use virtio in A5.
 
-### A5. VM anlegen (virt-manager)
-1. Neue VM → Windows-10-ISO → Betriebssystem „Microsoft Windows 10“
-2. 4 GB RAM, 2 vCPUs, 60 GB Disk
-3. Haken bei **„Konfiguration vor der Installation anpassen“**, dann:
-   - Übersicht: Chipsatz **Q35**, Firmware **BIOS**
-   - CPU: **host-model** (damit die VM später auf einen anderen Rechner umziehen kann)
-   - Disk: Bus **virtio** (oder SATA, wenn du dir die virtio-Treiber sparen willst)
-   - Netzwerk: NAT (`default`), Modell **virtio** (oder e1000)
-   - Zweites CD-Laufwerk mit `virtio-win.iso` hinzufügen
-   - Controller USB: Modell **USB 3 (qemu-xhci)**
-   - Hardware hinzufügen → Eingabe → **EvTouch USB Graphics Tablet** (falls nicht schon vorhanden)
-   - **Das Tascam noch NICHT hinzufügen.** Das kommt erst in Schritt B8.
-4. Installation starten.
+### A5. Create the VM (virt-manager)
+1. New VM → Windows 10 ISO → operating system "Microsoft Windows 10"
+2. 4 GB RAM, 2 vCPUs, 60 GB disk
+3. Check **"Customize configuration before install"**, then:
+   - Overview: chipset **Q35**, firmware **BIOS**
+   - CPU: **host-model** (so the VM can later move to another machine)
+   - Disk: bus **virtio** (or SATA if you want to skip the virtio drivers)
+   - Network: NAT (`default`), model **virtio** (or e1000)
+   - Add a second CD drive with `virtio-win.iso`
+   - USB controller: model **USB 3 (qemu-xhci)**
+   - Add hardware → Input → **EvTouch USB Graphics Tablet** (if not already present)
+   - **Do NOT add the TASCAM yet.** That comes in step B8.
+4. Start the installation.
 
 ---
 
-## Teil B – In der Windows-VM (Reihenfolge einhalten)
+## Part B – In the Windows VM (keep the order)
 
-### B1. Windows 10 installieren
-- Bei virtio-Disk: Im Installer „Treiber laden“ → virtio-CD → `viostor\w10\amd64`
-- **Lokales Konto** anlegen und kein Microsoft-Konto verwenden. Bei Netzwerkabfrage „Ich habe kein Internet“ wählen.
+### B1. Install Windows 10
+- With a virtio disk: in the installer "Load driver" → virtio CD → `viostor\w10\amd64`
+- Create a **local account** and do not use a Microsoft account. At the network prompt choose "I don't have internet".
 
-### B2. virtio-Gasttools
-virtio-CD → `virtio-win-guest-tools.exe` installieren. Danach funktionieren Netzwerk und Bildschirmauflösung. Neustart.
+### B2. virtio guest tools
+virtio CD → install `virtio-win-guest-tools.exe`. Afterwards network and screen resolution work. Restart.
 
-### B3. Windows Update – einmal komplett
-Einstellungen → Update → so lange installieren und neu starten, bis nichts mehr kommt. Danach Updates pausieren:
-- Windows 10 Pro: `gpedit.msc` → Computerkonfiguration → Administrative Vorlagen → Windows-Komponenten → Windows Update → „Automatische Updates konfigurieren“ → **Deaktiviert**
-- Windows 10 Home: Updates in den Einstellungen maximal pausieren
+### B3. Windows Update – once, completely
+Settings → Update → keep installing and restarting until nothing more comes. Then pause updates:
+- Windows 10 Pro: `gpedit.msc` → Computer Configuration → Administrative Templates → Windows Components → Windows Update → "Configure Automatic Updates" → **Disabled**
+- Windows 10 Home: pause updates in Settings for the maximum time
 
-Damit ändert später kein Update den USB-Stack oder holt einen anderen Tascam-Treiber.
+This way no later update changes the USB stack or pulls in a different TASCAM driver.
 
-### B4. Anzeige und Energie (wichtig für die Bedienung durch Claude)
-- Auflösung fest auf **1280×800** (oder 1280×1024), Skalierung **100 %**
-- Energieoptionen: Bildschirm ausschalten **Nie**, Energiesparmodus **Nie**
-- Bildschirmschoner aus, Sperrbildschirm nach Inaktivität aus
-- Automatische Anmeldung des Benutzers einrichten (`netplwiz` → Haken bei „Benutzer müssen Benutzernamen und Kennwort eingeben“ entfernen)
+### B4. Display and power (important for operation by Claude)
+- Resolution fixed at **1280×800** (or 1280×1024), scaling **100 %**
+- Power options: turn off display **Never**, sleep **Never**
+- Screen saver off, lock screen after inactivity off
+- Set up automatic sign-in of the user (`netplwiz` → uncheck "Users must enter a user name and password to use this computer")
 
-Claude kann nur bedienen, was auf einem entsperrten, sichtbaren Desktop liegt.
+Claude can only operate what is on an unlocked, visible desktop.
 
-### B5. Netzlaufwerk verbinden
-Explorer → „Netzlaufwerk verbinden“ → Laufwerk **Z:** → `\\192.168.122.1\tascam` → „Verbindung bei Anmeldung wiederherstellen“ anhaken. Dabei die Samba-Zugangsdaten aus A3 verwenden.
+### B5. Map the network drive
+Explorer → "Map network drive" → drive **Z:** → `\\192.168.122.1\tascam` → check "Reconnect at sign-in". Use the Samba credentials from A3.
 
-### B6. Werkzeuge installieren
-In dieser Reihenfolge, jeweils mit den Standardoptionen, wenn nichts anderes steht:
+### B6. Install tools
+In this order, each with the default options unless stated otherwise:
 
-1. **Wireshark** (aktuelle Windows-Version, wireshark.org)
-   - Im Installer **USBPcap** anhaken. Npcap ist nicht nötig.
-   - Danach **Neustart** (USBPcap ist ein Filtertreiber).
-2. **Git for Windows** (git-scm.com). Damit bekommt Claude Code eine Bash-Shell.
-3. **Python 3** (python.org). Haken bei **„Add python.exe to PATH“**.
-   Danach in PowerShell:
+1. **Wireshark** (current Windows version, wireshark.org)
+   - Check **USBPcap** in the installer. Npcap is not needed.
+   - Then **restart** (USBPcap is a filter driver).
+2. **Git for Windows** (git-scm.com). This gives Claude Code a Bash shell.
+3. **Python 3** (python.org). Check **"Add python.exe to PATH"**.
+   Then in PowerShell:
    ```powershell
    pip install pyautogui pillow pywinauto
    ```
-   pyautogui ist für Screenshots und Klicks zuständig. pywinauto prüft, ob das Panel Standard-Bedienelemente hat.
+   pyautogui handles screenshots and clicks. pywinauto checks whether the panel has standard controls.
 
-### B7. Snapshot „basis“ (auf dem Host)
-VM herunterfahren, dann:
+### B7. Snapshot "basis" (on the host)
+Shut down the VM, then:
 ```bash
-virsh snapshot-create-as win10-tascam basis "Windows + Tools, ohne Tascam"
+virsh snapshot-create-as win10-tascam basis "Windows + tools, without TASCAM"
 ```
 
-### B8. Tascam anschließen und Treiber installieren
-1. Auf dem Host: In virt-manager → Hardware hinzufügen → USB-Host-Gerät → **TEAC/Tascam US-20x20**
-2. VM starten. Das Gerät sollte im Geräte-Manager als unbekanntes Gerät auftauchen.
-3. Tascam-Treiber + Settings Panel von tascam.eu installieren. **Notiere die Versionsnummer** in `Z:\versions.txt`.
-4. Falls der Installer ein Firmware-Update anbietet: **Erst einmal ablehnen** und mit Claude besprechen. Die Firmware-Version gehört zum Analyse-Stand.
-5. Neustart, Settings Panel öffnen und prüfen, ob das Gerät erkannt wird.
+### B8. Connect the TASCAM and install the driver
+1. On the host: in virt-manager → Add hardware → USB host device → **TEAC/TASCAM US-20x20**
+2. Start the VM. The device should appear in Device Manager as an unknown device.
+3. Install the TASCAM driver + Settings Panel from tascam.eu. **Write down the version number** in `Z:\versions.txt`.
+4. If the installer offers a firmware update: **decline it for now** and discuss it with Claude. The firmware version is part of the analysis state.
+5. Restart, open the Settings Panel and check whether the device is recognized.
 
-### B9. Claude Code installieren
-PowerShell (nicht als Administrator):
+### B9. Install Claude Code
+PowerShell (not as administrator):
 ```powershell
 irm https://claude.ai/install.ps1 | iex
 ```
-Neues PowerShell-Fenster öffnen, dann:
+Open a new PowerShell window, then:
 ```powershell
 claude --version
 mkdir C:\tascam
 cd C:\tascam
 claude
 ```
-Beim ersten Start mit dem **Team-Konto** im Browser anmelden.
+On first start, sign in with the **team account** in the browser.
 
-### B10. Projektregeln für Claude
-Datei `C:\tascam\CLAUDE.md` mit diesem Inhalt anlegen:
+### B10. Project rules for Claude
+Create the file `C:\tascam\CLAUDE.md` with this content:
 ```markdown
-# Projekt: Tascam US-20x20 Protokollanalyse
+# Project: TASCAM US-20x20 protocol analysis
 
-- Ziel: komplette Steuerung des US-20x20 dokumentieren (Element → USB-Request → Werte)
-- Ergebnisse und Mitschnitte immer nach Z:\ speichern, nie nur in C:\
-- Pro Aktion genau ein Bedienelement ändern, jede Aktion mit Zeitstempel protokollieren
-- VERBOTEN ohne ausdrückliche Freigabe: Firmware-Update, Werksreset,
-  Treiber-Deinstallation, eigene USB-Requests an das Gerät senden,
-  Windows-Einstellungen ändern
-- Bei physischen Eingriffen (Gerät aus/ein, Taste am Gerät) den Nutzer fragen
+- Goal: document the complete control of the US-20x20 (control → USB request → values)
+- Always save results and captures to Z:\, never only to C:\
+- Change exactly one control per action, log every action with a timestamp
+- FORBIDDEN without explicit approval: firmware update, factory reset,
+  driver uninstallation, sending own USB requests to the device,
+  changing Windows settings
+- For physical interventions (device off/on, button on the device) ask the user
 ```
-Die Berechtigungen (was Claude ohne Nachfrage darf) legen wir beim ersten Start gemeinsam fest. Bis dahin fragt Claude Code vor jedem Befehl.
+We set the permissions (what Claude may do without asking) together at the first start. Until then Claude Code asks before every command.
 
-### B11. Snapshot „clean“ (auf dem Host)
-VM herunterfahren:
+### B11. Snapshot "clean" (on the host)
+Shut down the VM:
 ```bash
-virsh snapshot-create-as win10-tascam clean "Tascam-Treiber + Claude Code, Ausgangszustand"
+virsh snapshot-create-as win10-tascam clean "TASCAM driver + Claude Code, initial state"
 ```
 
 ---
 
-## Teil C – Netzwerk einschränken (nach B11)
+## Part C – Restrict the network (after B11)
 
-Claude Code braucht ausgehendes HTTPS zur API. Alles andere kann die VM nicht brauchen:
-- Windows Update ist bereits deaktiviert (B3).
-- Optional sperrst du auf dem Host für die VM alles außer DNS, HTTPS und Samba. Das besprechen wir, bevor es eingerichtet wird.
+Claude Code needs outgoing HTTPS to the API. The VM does not need anything else:
+- Windows Update is already disabled (B3).
+- Optionally you block everything except DNS, HTTPS and Samba for the VM on the host. We discuss this before it is set up.
 
 ---
 
-## Teil D – Init-Mitschnitt auf dem Host (bei Bedarf)
+## Part D – Init capture on the host (when needed)
 
-Der Start des Treibers lässt sich in der VM nicht vollständig erfassen. Dafür:
+The driver startup cannot be fully captured inside the VM. For that:
 ```bash
 dumpcap -i usbmon<BUS> -w ~/tascam-data/init-$(date +%F-%H%M).pcapng
 ```
-Dann die VM starten, bis das Settings Panel das Gerät zeigt, und mit Strg+C beenden. Die Datei landet automatisch in der Freigabe und ist für Claude in der VM unter Z:\ sichtbar.
+Then start the VM until the Settings Panel shows the device, and stop with Ctrl+C. The file automatically ends up in the share and is visible to Claude in the VM under Z:\.
 
 ---
 
-## Checkliste
+## Checklist
 
-- [ ] A1–A3 Host vorbereitet, Freigabe erreichbar
-- [ ] A5 VM mit Q35/BIOS/qemu-xhci/Tablet
-- [ ] B1–B3 Windows installiert und aktualisiert, Updates aus
-- [ ] B4 Auflösung fest, kein Standby, Autologin
-- [ ] B5 Z: verbunden
-- [ ] B6 Wireshark+USBPcap, Git, Python + Pakete
-- [ ] B7 Snapshot „basis“
-- [ ] B8 Tascam durchgereicht, Treiber installiert, Version notiert
-- [ ] B9–B10 Claude Code angemeldet, CLAUDE.md angelegt
-- [ ] B11 Snapshot „clean“
+- [ ] A1–A3 host prepared, share reachable
+- [ ] A5 VM with Q35/BIOS/qemu-xhci/tablet
+- [ ] B1–B3 Windows installed and updated, updates off
+- [ ] B4 resolution fixed, no standby, autologin
+- [ ] B5 Z: connected
+- [ ] B6 Wireshark+USBPcap, Git, Python + packages
+- [ ] B7 snapshot "basis"
+- [ ] B8 TASCAM passed through, driver installed, version noted
+- [ ] B9–B10 Claude Code signed in, CLAUDE.md created
+- [ ] B11 snapshot "clean"

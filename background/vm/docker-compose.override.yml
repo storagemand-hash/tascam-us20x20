@@ -1,11 +1,11 @@
-# Neben die docker-compose.yml auf dem Host kopieren.
+# Copy next to the docker-compose.yml on the host.
 services:
   debian-vscode:
     volumes:
       - /dev/bus/usb:/dev/bus/usb
       - /dev/snd:/dev/snd
     device_cgroup_rules:
-      - "c 189:* rmw"   # USB-Geräte (/dev/bus/usb)
+      - "c 189:* rmw"   # USB devices (/dev/bus/usb)
       - "c 116:* rmw"   # ALSA (/dev/snd)
     group_add:
-      - "audio"         # ggf. durch die GID von `getent group audio` auf dem Host ersetzen
+      - "audio"         # if needed, replace with the GID from `getent group audio` on the host

@@ -1,4 +1,4 @@
-// Probierseite für die Bedienelemente, ohne Verbindung zum Dienst.
+// Test page for the controls, without a connection to the service.
 import {
   Knob, Fader, Pan, Toggle, Cycle, Flap, Meter, GrBar, faderScale, range, fmt, faderPos, DB_VALUES, SCALE,
 } from './controls.js';
@@ -11,7 +11,7 @@ const RATIOS = [1, 1.1, 1.3, 1.5, 1.7, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 16, 'inf'];
 const log = document.getElementById('log');
 const say = (name) => (v) => {
   const li = document.createElement('li');
-  li.textContent = `${new Date().toLocaleTimeString('de-DE')}  ${name} = ${JSON.stringify(v)}`;
+  li.textContent = `${new Date().toLocaleTimeString('en-GB')}  ${name} = ${JSON.stringify(v)}`;
   log.prepend(li);
   while (log.children.length > 14) log.lastChild.remove();
 };
@@ -43,11 +43,11 @@ add('row-eq',
   new Knob({ caption: 'Hz', values: FREQ, def: 1200, cap: EQC, valueClass: 'dark', format: fmt.hz, onChange: say('eq freq') }).wrap,
   new Knob({ caption: 'Q', values: [0.25, 0.5, 1, 2, 4, 8, 16], def: 1, cap: QC, size: 26, valueClass: 'dark', format: fmt.dec, onChange: say('eq q') }).wrap,
   new Toggle({ text: 'LOW CUT', style: 'grey', onStyle: 'lcf', onChange: say('lcf'), cls: 'probe-lcf' }).root);
-const flap = new Flap({ light: true, label: 'Weitere EQ-Regler', onToggle: () => { flap.set(!flap.open); say('Lasche')(flap.open); } });
+const flap = new Flap({ light: true, label: 'More EQ controls', onToggle: () => { flap.set(!flap.open); say('flyout tab')(flap.open); } });
 add('row-eq', flap.root);
 
 const auxKnob = (n, cap) => new Knob({ caption: `AUX ${n}`, values: DB_VALUES, def: null, cap, pointer: '#1a1d22', pos: faderPos, format: fmt.db, onChange: say(`aux ${n}`) }).wrap;
-const tap = new Cycle({ states: [{ value: 'off', text: 'AUS', style: 'dark' }, { value: 'pre', text: 'PRE', style: 'pre' },
+const tap = new Cycle({ states: [{ value: 'off', text: 'OFF', style: 'dark' }, { value: 'pre', text: 'PRE', style: 'pre' },
   { value: 'post', text: 'POST', style: 'post' }], onChange: say('aux tap') });
 tap.root.style.height = '16px';
 tap.root.style.width = '40px';
@@ -69,7 +69,7 @@ for (let i = 0; i < 3; i++) {
   add('row-fader', ...(i === 0 ? [faderScale()] : []), f.root, m.root);
 }
 
-// Testsignal für die Meter
+// Test signal for the meters
 let t = 0;
 setInterval(() => {
   t += 0.05;

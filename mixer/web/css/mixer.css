@@ -1,8 +1,8 @@
-/* US-20x20 Mixer – Farben und Maße aus Entwurf Variante B (mockups/Main2.dc.html).
-   Gezeichnet wird auf einer festen Bühne von 1280 × 900, die als Ganzes skaliert wird. */
+/* US-20x20 Mixer – colors and dimensions from design variant B (mockups/Main2.dc.html).
+   Everything is drawn on a fixed 1280 × 900 stage that is scaled as a whole. */
 :root {
   --bg-outer: #1a2438;
-  --panel: #33476a;          /* Slate-Navy des Pults */
+  --panel: #33476a;          /* slate navy of the console */
   --panel-dark: #24344f;
   --panel-darker: #1c2a42;
   --line: #6f82a3;
@@ -10,16 +10,16 @@
   --text: #c9cfd8;
   --text-dim: #c3cede;
   --text-hi: #f1f3f6;
-  --eq-panel: #dfe3e9;       /* hellgraue EQ-Felder */
+  --eq-panel: #dfe3e9;       /* light gray EQ panels */
   --eq-text: #1f2b3d;
-  --comp: #d8443a;           /* Kompressor-Kappen */
-  --aux1: #c6b6ee;           /* AUX 1, speist den Reverb */
+  --comp: #d8443a;           /* compressor caps */
+  --aux1: #c6b6ee;           /* AUX 1, feeds the reverb */
   --aux: #8fd0ee;            /* AUX 2–4 */
-  --pan: #f2c94c;            /* Pan-Punkt */
+  --pan: #f2c94c;            /* pan dot */
   --ok: #45c46f;
   --warn: #f0a640;
   --bad: #e0574d;
-  --master: #d8443a;         /* roter Master-Fader */
+  --master: #d8443a;         /* red master fader */
   --font: Inter, "Noto Sans", system-ui, sans-serif;
   --mono: "IBM Plex Mono", "DejaVu Sans Mono", monospace;
 }
@@ -30,7 +30,7 @@ body { font-family: var(--font); color: var(--text); -webkit-tap-highlight-color
        user-select: none; -webkit-user-select: none; }
 [hidden] { display: none !important; }
 
-/* --- Skalierung ------------------------------------------------------------------------ */
+/* --- Scaling --------------------------------------------------------------------------- */
 #viewport { position: fixed; inset: 0; overflow: hidden; }
 #stage {
   position: absolute; left: 0; top: 0; width: 1280px; height: 900px;
@@ -38,7 +38,7 @@ body { font-family: var(--font); color: var(--text); -webkit-tap-highlight-color
   display: flex; flex-direction: column;
 }
 
-/* --- Kopfleiste ------------------------------------------------------------------------ */
+/* --- Top bar --------------------------------------------------------------------------- */
 .topbar {
   height: 48px; flex: none; padding: 0 16px; display: flex; align-items: center; gap: 28px;
   background: linear-gradient(var(--panel-dark), var(--panel-darker)); border-bottom: 2px solid var(--line);
@@ -66,14 +66,14 @@ body { font-family: var(--font); color: var(--text); -webkit-tap-highlight-color
 .chip.warn .dot { background: var(--warn); }
 .chip.bad .dot { background: var(--bad); }
 
-/* --- Seiten ---------------------------------------------------------------------------- */
+/* --- Pages ----------------------------------------------------------------------------- */
 #pages { flex: 1; min-height: 0; position: relative; }
 .page { position: absolute; inset: 0; display: flex; }
 .strips { flex: 1; display: flex; }
 .master-slot { width: 280px; flex: none; }
 .placeholder { margin: auto; font-size: 16px; color: var(--text-dim); }
 
-/* --- Ohne Verbindung: Regler gesperrt -------------------------------------------------- */
+/* --- No connection: controls locked ---------------------------------------------------- */
 #offline-veil {
   position: absolute; inset: 0; display: none; place-items: center;
   background: rgba(18, 26, 42, .55); backdrop-filter: grayscale(.6); cursor: not-allowed; z-index: 10;
@@ -84,7 +84,7 @@ body.offline #offline-veil { display: grid; }
   font-size: 15px; font-weight: 600; border: 1px solid var(--line);
 }
 
-/* --- Anmeldung ------------------------------------------------------------------------- */
+/* --- Login ----------------------------------------------------------------------------- */
 .overlay {
   position: absolute; inset: 0; z-index: 20; display: grid; place-items: center;
   background: rgba(16, 23, 38, .85);
@@ -110,7 +110,7 @@ body.offline #offline-veil { display: grid; }
 .keypad button:active { transform: translateY(1px); filter: brightness(.92); }
 .keypad button.ok { background: linear-gradient(#7fd69a, #3d9e5e); color: #0d2414; }
 
-/* === Bedienelemente (Schritt 9), Maße und Farben aus mockups/Strip2.dc.html ============ */
+/* === Controls (step 9), dimensions and colors from mockups/Strip2.dc.html =============== */
 .knob-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .knob-caption { font-size: 10px; color: var(--text-dim); white-space: nowrap; }
 .knob-value { font: 500 10px var(--mono); color: #fff; white-space: nowrap; line-height: 12px; }
@@ -206,7 +206,7 @@ body.offline #offline-veil { display: grid; }
 
 .disabled { opacity: .45; pointer-events: none; }
 
-/* === Kanalzug und Master (Schritt 10), nach mockups/Strip2.dc.html und Master2.dc.html === */
+/* === Channel strip and master (step 10), after mockups/Strip2.dc.html and Master2.dc.html === */
 .strip {
   width: 100px; flex: none; height: 100%; position: relative; display: flex; flex-direction: column;
   background: linear-gradient(90deg, #2e4163, #364b70 12%, #34496d 88%, #2c3e5f);
@@ -228,7 +228,7 @@ body.offline #offline-veil { display: grid; }
 .st-bandval { font: 600 10px var(--mono); color: var(--eq-text); text-align: right; }
 .st-fly {
   position: absolute; left: 100%; top: -1px; box-sizing: border-box; padding: 10px 10px 12px; border-radius: 0 8px 8px 8px;
-  display: flex; flex-direction: column; gap: 8px; z-index: 9;   /* über den Namensfeldern (5/6), unter dem Offline-Schleier (10) */
+  display: flex; flex-direction: column; gap: 8px; z-index: 9;   /* above the name fields (5/6), below the offline veil (10) */
 }
 .st-fly-comp { width: 180px; background: #2a3b5a; border: 1px solid #7d90b0; box-shadow: 0 12px 26px rgba(0, 0, 0, .6); }
 .st-fly-eq { width: 200px; gap: 6px; background: linear-gradient(#e6e9ee, #d8dde4); border: 1px solid #8995a8;
@@ -249,7 +249,7 @@ body.offline #offline-veil { display: grid; }
 .st-faderbox { flex: 1; min-height: 0; padding: 10px 6px 8px; border-top: 1px solid #4d6287; display: flex; flex-direction: column; gap: 8px; }
 .st-faderrow { flex: 1; min-height: 0; display: flex; gap: 4px; }
 .st-sm { display: flex; flex-direction: column; gap: 7px; width: 24px; flex: none; }
-/* kein eigener Stapelkontext: so liegen die Knöpfe auch über dem Nachbarfeld */
+/* no own stacking context: this keeps the buttons above the neighboring field too */
 .st-tag { border-radius: 2px; display: flex; flex-direction: column; position: relative; flex: none; }
 .st-num, .st-name { box-shadow: 0 1px 2px rgba(0, 0, 0, .4); position: relative; z-index: 5; }
 .st-num { height: 22px; border: none; border-radius: 2px 2px 0 0; border-bottom: 1px solid #c9ced6; background: #e4e7eb; color: var(--eq-text);
@@ -309,7 +309,7 @@ body.offline #offline-veil { display: grid; }
                       background: linear-gradient(#eef0f3, #b7bec8); color: var(--eq-text); touch-action: manipulation; }
 .dialog-btns button.danger { background: linear-gradient(#ffb27a, #e8833a); color: #2a1400; }
 
-/* === Seiten Ausgänge und Gerät (Schritt 11), nach mockups/Outputs2.dc.html und Device2.dc.html === */
+/* === Outputs and Device pages (step 11), after mockups/Outputs2.dc.html and Device2.dc.html === */
 .btn-light, .out-preset, .dv-btn, .dv-choice, .out-pkbtn, .out-src, .dv-radio, .dv-scene {
   font-family: var(--font); touch-action: manipulation; cursor: pointer; border: none;
 }
@@ -453,7 +453,7 @@ body.offline #offline-veil { display: grid; }
           cursor: pointer; touch-action: manipulation; }
 .dv-url.sel { color: var(--eq-text); text-decoration: underline; }
 
-/* Kanalgruppen: Verbinden-Knöpfe zwischen den Namensfeldern, Abgleich-Knopf zwischen den Nummern */
+/* Channel groups: link buttons between the name fields, trim button between the numbers */
 .st-tag { pointer-events: none; }
 .st-tag > * { pointer-events: auto; }
 .st-linkbtn, .st-trimbtn {
@@ -465,20 +465,20 @@ body.offline #offline-veil { display: grid; }
 .st-linkbtn.linked { background: linear-gradient(#ffb3aa, #d8443a); color: #fff; }
 .st-trimbtn { top: 3px; background: linear-gradient(#f2f3f5, #b7bec8); color: var(--eq-text); font-size: 11px; }
 .st-trimbtn.on { background: linear-gradient(#fff3b8, #f2c230); }
-.st-linkbtn::after, .st-trimbtn::after { content: ''; position: absolute; inset: -6px; }   /* größere Tippfläche */
-.st-num.abgleich { background: #ffe58a; }
+.st-linkbtn::after, .st-trimbtn::after { content: ''; position: absolute; inset: -6px; }   /* larger tap area */
+.st-num.trim { background: #ffe58a; }
 .fader.single .fader-cap { filter: sepia(1) saturate(4) hue-rotate(5deg) brightness(1.1); }
-/* verbundene Nachbarn: Nummer- und Namensfeld laufen über die Lücke durch */
+/* linked neighbors: number and name fields run across the gap */
 .st-tag.linked-right::before {
-  content: ''; position: absolute; top: 0; bottom: 0; right: -24px; width: 24px; pointer-events: none; z-index: 4;   /* reicht unter das Nachbarfeld, die Lücke ist je nach Rand 12–13 px */
+  content: ''; position: absolute; top: 0; bottom: 0; right: -24px; width: 24px; pointer-events: none; z-index: 4;   /* reaches under the neighboring field; the gap is 12–13 px depending on the edge */
   background: linear-gradient(#e4e7eb 0 21px, #c9ced6 21px 22px, #f4f5f2 22px);
   box-shadow: 0 2px 2px -1px rgba(0, 0, 0, .4);
 }
-/* seitliche Schatten würden an der Verbindungsstelle eine Fuge zeichnen: nur nach unten */
+/* side shadows would draw a seam at the joint: downward only */
 .st-tag.linked-left .st-num, .st-tag.linked-right .st-num { box-shadow: none; }
 .st-tag.linked-left .st-name, .st-tag.linked-right .st-name { box-shadow: 0 2px 2px -1px rgba(0, 0, 0, .4); }
 .st-tag.linked-right .st-num { border-top-right-radius: 0; }
 .st-tag.linked-right .st-name { border-bottom-right-radius: 0; }
 .st-tag.linked-left .st-num { border-top-left-radius: 0; }
 .st-tag.linked-left .st-name { border-bottom-left-radius: 0; }
-.st-tag.abgleich.linked-right::before { background: linear-gradient(#ffe58a 0 21px, #c9ced6 21px 22px, #f4f5f2 22px); }
+.st-tag.trim.linked-right::before { background: linear-gradient(#ffe58a 0 21px, #c9ced6 21px 22px, #f4f5f2 22px); }

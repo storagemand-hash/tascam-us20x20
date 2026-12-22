@@ -1,14 +1,14 @@
-"""Nachrichtenformat des TASCAM US-20x20 (Vendor-Requests auf Endpoint 0).
+"""Message format of the TASCAM US-20x20 (vendor requests on endpoint 0).
 
-Reine Bibliothek: kein USB, kein Netz. Grundlage ist docs/USB-PROTOCOL.md.
+Pure library: no USB, no network. Based on docs/USB-PROTOCOL.md.
 
-Eine Nachricht ist eine Folge von Elementen <Tag> <Typ> <Wert>:
-  Typ 01 ohne Wert, 02 ein Byte, 03 zwei Bytes LE, 04 vier Bytes LE, 05 Länge + ASCII.
+A message is a sequence of elements <tag> <type> <value>:
+  type 01 without value, 02 one byte, 03 two bytes LE, 04 four bytes LE, 05 length + ASCII.
 
-Zwei Ebenen:
-  - decode()/encode(): Bytes <-> Elemente
-  - parse_commands()/Command.encode(): Elemente <-> benannte Kommandos (Fader, EqBand …)
-Die Bau-Funktionen am Ende (fader(), eq_band() …) sind die Schnittstelle für den Dienst.
+Two layers:
+  - decode()/encode(): bytes <-> elements
+  - parse_commands()/Command.encode(): elements <-> named commands (Fader, EqBand …)
+The builder functions at the end (fader(), eq_band() …) are the interface for the service.
 """
 from __future__ import annotations
 
@@ -26,38 +26,38 @@ REQ_GET = 0x1E
 REPLY_LEN = 64
 REPLY_HEADER = bytes.fromhex("a1030100")
 
-# --- Typen -------------------------------------------------------------------------------
+# --- Types -------------------------------------------------------------------------------
 T_NONE, T_U8, T_U16, T_U32, T_STR = 1, 2, 3, 4, 5
 _FIXED_LEN = {T_NONE: 0, T_U8: 1, T_U16: 2, T_U32: 4}
 
-# --- Blöcke (Tag 61) ---------------------------------------------------------------------
+# --- Blocks (tag 61) ---------------------------------------------------------------------
 B_OUT, B_MASTER, B_PC, B_CH, B_AUX = 1, 2, 3, 4, 5
-BLOCK_NAMES = {B_OUT: "Ausgang", B_MASTER: "Master", B_PC: "Computer", B_CH: "Kanal", B_AUX: "AUX"}
+BLOCK_NAMES = {B_OUT: "Output", B_MASTER: "Master", B_PC: "Computer", B_CH: "Channel", B_AUX: "AUX"}
 
 # --- Tags --------------------------------------------------------------------------------
 TAG_NAMES = {
-    0x12: "Debug-Text", 0x17: "Internal Sample Rate", 0x18: "Samplerate", 0x19: "Clock-Quelle",
-    0x1A: "aktive Clock-Quelle", 0x1B: "Clock eingerastet", 0x31: "Geräteinfo", 0x32: "Firmware-Version",
-    0x33: "Build", 0x34: "Gerätename", 0x35: "Build-Datum", 0x36: "Build-Zeit",
-    0x41: "Quelle", 0x42: "Ziel", 0x43: "Routing-Abschluss", 0x44: "AUX-Abgriff", 0x45: "AUX-Pegel",
-    0x46: "AUX-Abschluss", 0x47: "Reverb RETURN", 0x48: "Reverb an/aus", 0x49: "Computer Out to Stereo BUS",
-    0x4A: "Mixer True Bypass", 0x51: "EQ-Band", 0x52: "EQ-Gain", 0x53: "EQ-Frequenz", 0x54: "EQ-Q",
-    0x55: "EQ an/aus", 0x61: "Block", 0x62: "Nummer", 0x71: "Meter", 0x72: "Meterwert",
-    0x81: "Fader", 0x82: "Pan", 0x83: "Mute", 0x84: "Solo", 0x85: "Phase", 0x86: "COAX-Format",
-    0x87: "Bereich bei OPTICAL", 0x8A: "Anmeldung", 0x91: "Threshold", 0x92: "Ratio", 0x93: "Attack",
-    0x94: "Release", 0x95: "Kompressor-Gain", 0x96: "Link", 0x97: "Kompressor an/aus",
-    0xA1: "Antwortkopf", 0xA2: "Save into the unit", 0xB1: "Kompressor-Reduktion abfragen",
-    0xB2: "Kompressor-Reduktion", 0xC1: "Betriebsart", 0xD1: "Reverb-Typ", 0xD2: "Pre Delay",
-    0xD3: "Reverb Time", 0xD4: "Diffusion", 0xD5: "Reverb-Abschluss",
+    0x12: "Debug text", 0x17: "Internal Sample Rate", 0x18: "Sample rate", 0x19: "Clock source",
+    0x1A: "Active clock source", 0x1B: "Clock locked", 0x31: "Device info", 0x32: "Firmware version",
+    0x33: "Build", 0x34: "Device name", 0x35: "Build date", 0x36: "Build time",
+    0x41: "Source", 0x42: "Destination", 0x43: "Routing end", 0x44: "AUX tap", 0x45: "AUX level",
+    0x46: "AUX end", 0x47: "Reverb RETURN", 0x48: "Reverb on/off", 0x49: "Computer Out to Stereo BUS",
+    0x4A: "Mixer True Bypass", 0x51: "EQ band", 0x52: "EQ gain", 0x53: "EQ frequency", 0x54: "EQ Q",
+    0x55: "EQ on/off", 0x61: "Block", 0x62: "Number", 0x71: "Meter", 0x72: "Meter value",
+    0x81: "Fader", 0x82: "Pan", 0x83: "Mute", 0x84: "Solo", 0x85: "Phase", 0x86: "COAX format",
+    0x87: "OPTICAL range", 0x8A: "Hello", 0x91: "Threshold", 0x92: "Ratio", 0x93: "Attack",
+    0x94: "Release", 0x95: "Compressor gain", 0x96: "Link", 0x97: "Compressor on/off",
+    0xA1: "Reply header", 0xA2: "Save into the unit", 0xB1: "Query compressor gain reduction",
+    0xB2: "Compressor gain reduction", 0xC1: "Mode", 0xD1: "Reverb type", 0xD2: "Pre Delay",
+    0xD3: "Reverb Time", 0xD4: "Diffusion", 0xD5: "Reverb end",
 }
 QUERY_TAGS = {0x18, 0x1A, 0x1B, 0x31, 0x71, 0xC1}
 
-# --- Wertetabellen -----------------------------------------------------------------------
-DB_MINUS_INF = 0x81                     # −∞ bei Fader, AUX, RETURN
+# --- Value tables -----------------------------------------------------------------------
+DB_MINUS_INF = 0x81                     # −∞ for fader, AUX, RETURN
 FADER_MIN, FADER_MAX = -96, 6
 EQ_GAIN_MIN, EQ_GAIN_MAX = -12, 12
-EQ_LOW_CUT = 0xFF                       # im Band LOW statt Gain: Low Cut an
-EQ_NO_Q = 0xFF                          # Q bei LOW und HIGH
+EQ_LOW_CUT = 0xFF                       # in band LOW instead of gain: Low Cut on
+EQ_NO_Q = 0xFF                          # Q for LOW and HIGH
 EQ_BANDS = {1: "LOW", 2: "LOW MID", 3: "HIGH MID", 4: "HIGH"}
 EQ_FREQ_HZ = [
     32, 40, 50, 60, 70, 80, 90, 100, 125, 150, 175, 200, 225, 250, 300, 350,
@@ -66,7 +66,7 @@ EQ_FREQ_HZ = [
     5500, 6000, 6500, 7000, 7500, 8000, 9000, 10000, 11000, 12000, 13000, 14000, 15000, 16000, 17000, 18000,
 ]
 EQ_Q = [0.25, 0.5, 1, 2, 4, 8, 16]
-COMP_RATIO_BYTES = [10, 11, 13, 15, 17, 20, 25, 30, 35, 40, 50, 60, 80, 160, 255]  # Verhältnis × 10, 255 = ∞
+COMP_RATIO_BYTES = [10, 11, 13, 15, 17, 20, 25, 30, 35, 40, 50, 60, 80, 160, 255]  # ratio × 10, 255 = ∞
 COMP_THR_MIN = -32
 LINK_NONE, LINK_LEFT, LINK_RIGHT = 1, 2, 3
 TAP_OFF, TAP_PRE, TAP_POST = 1, 2, 3
@@ -80,12 +80,12 @@ METER_FULL = 32767
 
 
 # =========================================================================================
-# Ebene 1: Elemente
+# Layer 1: elements
 # =========================================================================================
 class Element(NamedTuple):
     tag: int
     typ: int
-    val: object = None      # None, int (ohne Vorzeichen) oder str
+    val: object = None      # None, int (unsigned) or str
 
     def __repr__(self):
         v = "" if self.val is None else f"={self.val!r}"
@@ -113,9 +113,9 @@ def encode(elements) -> bytes:
 
 
 def decode(data: bytes, strict: bool = True) -> list[Element]:
-    """Zerlegt eine Nachricht. Ein Tag 0 beendet die Nachricht (Auffüllung mit Nullen).
+    """Split a message. A tag 0 ends the message (zero padding).
 
-    strict=False: ein abgeschnittenes letztes Element wird verworfen statt Truncated zu werfen.
+    strict=False: a truncated last element is discarded instead of raising Truncated.
     """
     out, i, n = [], 0, len(data)
     while i < n:
@@ -145,26 +145,26 @@ def decode(data: bytes, strict: bool = True) -> list[Element]:
             out.append(Element(tag, typ, val))
             i += 2 + ln
         else:
-            raise ValueError(f"unbekannter Typ {typ:#x} bei Byte {i}")
+            raise ValueError(f"unknown type {typ:#x} at byte {i}")
     return out
 
 
 def decode_reply(data: bytes) -> list[Element]:
-    """Antwort auf REQ_GET: Kopf a1 03 01 00 prüfen, Rest tolerant zerlegen."""
+    """Reply to REQ_GET: check header a1 03 01 00, split the rest tolerantly."""
     if not data.startswith(REPLY_HEADER):
-        raise ValueError("Antwort ohne Kopf a1 03 01 00: " + data[:8].hex())
+        raise ValueError("Reply without header a1 03 01 00: " + data[:8].hex())
     return decode(data[len(REPLY_HEADER):], strict=False)
 
 
 # =========================================================================================
-# Wertumrechnungen
+# Value conversions
 # =========================================================================================
 def s8(v: int) -> int:
     return v - 256 if v >= 128 else v
 
 
 def db_to_byte(db: Optional[int]) -> int:
-    """dB-Wert (ganzzahlig) oder None für −∞ → Byte."""
+    """dB value (integer) or None for −∞ → byte."""
     if db is None:
         return DB_MINUS_INF
     if not -126 <= db <= 127:
@@ -177,7 +177,7 @@ def byte_to_db(b: int) -> Optional[int]:
 
 
 def pan_from_step(step: int) -> int:
-    """Panel-Stufe −20 … +20 → Wert −127 … +127 (kaufmännisch gerundet, symmetrisch)."""
+    """Panel step −20 … +20 → value −127 … +127 (rounded half away from zero, symmetric)."""
     if not -PAN_STEPS <= step <= PAN_STEPS:
         raise ValueError(step)
     x = abs(step) * 127 / PAN_STEPS
@@ -197,12 +197,12 @@ def ratio_label(b: int) -> str:
 
 
 def freq_index(hz: float) -> int:
-    """Nächstgelegener Eintrag der Frequenztabelle."""
+    """Nearest entry of the frequency table."""
     return min(range(len(EQ_FREQ_HZ)), key=lambda i: abs(EQ_FREQ_HZ[i] - hz))
 
 
 # =========================================================================================
-# Ebene 2: Kommandos
+# Layer 2: commands
 # =========================================================================================
 def _addr(block: int, n: int) -> list[Element]:
     return [Element(0x61, T_U8, block), Element(0x62, T_U8, n)]
@@ -226,7 +226,7 @@ class Command:
 
 @dataclass
 class Query(Command):
-    """Abfrage-Tag ohne Wert: 31 Info, 18 Rate, 1a Clock, 1b eingerastet, 71 Meter, c1 Betriebsart."""
+    """Query tag without value: 31 info, 18 rate, 1a clock, 1b locked, 71 meter, c1 mode."""
     tag: int
 
     def elements(self):
@@ -235,7 +235,7 @@ class Query(Command):
 
 @dataclass
 class GrQuery(Command):
-    """Kompressor-Reduktion eines Kanals abfragen (61 02 04 62 02 <ch> b1 01)."""
+    """Query the compressor gain reduction of a channel (61 02 04 62 02 <ch> b1 01)."""
     ch: int
 
     def elements(self):
@@ -244,7 +244,7 @@ class GrQuery(Command):
 
 @dataclass
 class Fader(Command):
-    """Fader eines Kanals (Block 04) oder einer Master-Seite (Block 02). db None = −∞."""
+    """Fader of a channel (block 04) or of one master side (block 02). db None = −∞."""
     block: int
     n: int
     db: Optional[int]
@@ -265,7 +265,7 @@ class Mute(Command):
 
 @dataclass
 class Pan(Command):
-    """Pan −127 … +127 (Rohwert). Panel-Stufen: pan_from_step()."""
+    """Pan −127 … +127 (raw value). Panel steps: pan_from_step()."""
     ch: int
     val: int
 
@@ -275,7 +275,7 @@ class Pan(Command):
 
 @dataclass
 class Solo(Command):
-    """Nur in der Betriebsart MIXER."""
+    """Only in MIXER mode."""
     ch: int
     on: bool
 
@@ -294,12 +294,12 @@ class Phase(Command):
 
 @dataclass
 class EqBand(Command):
-    """Ein EQ-Band komplett. gain None = Low Cut (nur Band 1), q None = kein Q (Band 1 und 4)."""
+    """One complete EQ band. gain None = Low Cut (band 1 only), q None = no Q (bands 1 and 4)."""
     ch: int
     band: int
     gain: Optional[int]
-    freq: int               # Index in EQ_FREQ_HZ
-    q: Optional[int]        # Index in EQ_Q
+    freq: int               # index into EQ_FREQ_HZ
+    q: Optional[int]        # index into EQ_Q
     on: bool
 
     def elements(self):
@@ -311,7 +311,7 @@ class EqBand(Command):
 
 @dataclass
 class Compressor(Command):
-    """Kompressor komplett. ratio = Byte aus COMP_RATIO_BYTES, release in 10 ms."""
+    """Complete compressor. ratio = byte from COMP_RATIO_BYTES, release in 10 ms units."""
     ch: int
     threshold: int
     ratio: int
@@ -329,7 +329,7 @@ class Compressor(Command):
 
 @dataclass
 class Route(Command):
-    """Ausgang <- Quelle (Block 02 Master, 03 Computer, 05 AUX)."""
+    """Output <- source (block 02 master, 03 computer, 05 AUX)."""
     src_block: int
     src_n: int
     out: int
@@ -341,7 +341,7 @@ class Route(Command):
 
 @dataclass
 class AuxSend(Command):
-    """Quelle → AUX-Bus. Kanal: src_block 04; AUX MASTER: src_block 02, src_n 1, tap 1."""
+    """Source → AUX bus. Channel: src_block 04; AUX MASTER: src_block 02, src_n 1, tap 1."""
     src_block: int
     src_n: int
     aux: int
@@ -355,7 +355,7 @@ class AuxSend(Command):
 
 @dataclass
 class ReverbSound(Command):
-    """Typ, Pre Delay (ms), Zeit (0,1 s), Diffusion; endet mit d5 01."""
+    """Type, pre delay (ms), time (0.1 s), diffusion; ends with d5 01."""
     type: int
     predelay: int
     time: int
@@ -377,8 +377,8 @@ class ReverbReturn(Command):
 
 @dataclass
 class Global(Command):
-    """Globale Ein-Byte-Einstellung: 19 Clock, 87 OPTICAL-Bereich, 86 COAX, 49 PC→Stereo,
-    4a True Bypass, 8a Anmeldung."""
+    """Global one-byte setting: 19 clock, 87 OPTICAL range, 86 COAX, 49 PC→stereo,
+    4a True Bypass, 8a hello."""
     tag: int
     val: int
 
@@ -396,7 +396,7 @@ class InternalRate(Command):
 
 @dataclass
 class Save(Command):
-    """Save into the unit. Überschreibt den gespeicherten Stand – nur auf ausdrücklichen Wunsch."""
+    """Save into the unit. Overwrites the stored state – only on explicit request."""
 
     def elements(self):
         return [_none(0xA2)]
@@ -410,15 +410,15 @@ class ParseError(ValueError):
 
 
 def parse_commands(data: bytes | list[Element]) -> list[Command]:
-    """Gesendete Nachricht → Kommandos. Wirft ParseError bei unbekanntem Aufbau."""
+    """Sent message → commands. Raises ParseError for an unknown structure."""
     els = decode(data) if isinstance(data, (bytes, bytearray)) else list(data)
     out, i, n = [], 0, len(els)
 
     def take(tag, typ=None):
         nonlocal i
         if i >= n or els[i].tag != tag or (typ is not None and els[i].typ != typ):
-            got = els[i] if i < n else "Ende"
-            raise ParseError(f"erwartet {tag:02x} bei Element {i}, gefunden {got}")
+            got = els[i] if i < n else "end"
+            raise ParseError(f"expected {tag:02x} at element {i}, found {got}")
         i += 1
         return els[i - 1].val
 
@@ -437,7 +437,7 @@ def parse_commands(data: bytes | list[Element]) -> list[Command]:
                     tap = take(0x44, T_U8); lvl = take(0x45, T_U8); take(0x46, T_NONE)
                     out.append(AuxSend(block, num, dn, tap, byte_to_db(lvl)))
                 else:
-                    raise ParseError(f"unbekanntes Ziel {dblock}")
+                    raise ParseError(f"unknown destination {dblock}")
             elif t == 0xB1:
                 take(0xB1, T_NONE); out.append(GrQuery(num))
             elif t == 0x81:
@@ -458,7 +458,7 @@ def parse_commands(data: bytes | list[Element]) -> list[Command]:
                 v = [take(tag) for tag in (0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97)]
                 out.append(Compressor(num, s8(v[0]), v[1], v[2], v[3], v[4], v[5], bool(v[6])))
             else:
-                raise ParseError(f"unbekanntes Kommando nach Adresse {block}/{num}: {els[i] if i < n else 'Ende'}")
+                raise ParseError(f"unknown command after address {block}/{num}: {els[i] if i < n else 'end'}")
         elif e.tag in GLOBAL_U8 and e.typ == T_U8:
             out.append(Global(e.tag, e.val)); i += 1
         elif e.tag == 0x17 and e.typ == T_U32:
@@ -472,7 +472,7 @@ def parse_commands(data: bytes | list[Element]) -> list[Command]:
         elif e.tag == 0xA2 and e.typ == T_NONE:
             out.append(Save()); i += 1
         else:
-            raise ParseError(f"unbekanntes Element {e} an Stelle {i}")
+            raise ParseError(f"unknown element {e} at position {i}")
     return out
 
 
@@ -481,13 +481,13 @@ def encode_commands(cmds) -> bytes:
 
 
 # =========================================================================================
-# Antworten auswerten
+# Evaluating replies
 # =========================================================================================
 @dataclass
 class Reply:
-    status: dict = field(default_factory=dict)      # Tag -> Wert (18, 1a, 1b, c1, 32 … 36)
-    meters: dict = field(default_factory=dict)      # (Block, Nummer) -> Rohwert
-    gr: dict = field(default_factory=dict)          # Kanal -> Rohwert
+    status: dict = field(default_factory=dict)      # tag -> value (18, 1a, 1b, c1, 32 … 36)
+    meters: dict = field(default_factory=dict)      # (block, number) -> raw value
+    gr: dict = field(default_factory=dict)          # channel -> raw value
     debug: list = field(default_factory=list)
 
 
@@ -510,7 +510,7 @@ def parse_reply(data: bytes) -> Reply:
 
 
 # =========================================================================================
-# Bau-Funktionen (öffentliche Schnittstelle)
+# Builder functions (public interface)
 # =========================================================================================
 STATUS_QUERY = bytes.fromhex("310118011a011b017101c101")
 METER_QUERY = bytes.fromhex("7101")
@@ -553,11 +553,11 @@ def eq_band(ch: int, band: int, gain: Optional[int], freq: int, q: Optional[int]
     if band not in EQ_BANDS or not 0 <= freq < len(EQ_FREQ_HZ):
         raise ValueError((band, freq))
     if gain is None and band != 1:
-        raise ValueError("Low Cut gibt es nur im Band LOW")
+        raise ValueError("Low Cut exists only in band LOW")
     if gain is not None and not EQ_GAIN_MIN <= gain <= EQ_GAIN_MAX:
         raise ValueError(gain)
     if (q is None) != (band in (1, 4)):
-        raise ValueError("Q nur bei LOW MID und HIGH MID")
+        raise ValueError("Q only for LOW MID and HIGH MID")
     return EqBand(ch, band, gain, freq, q, on).encode()
 
 
@@ -571,9 +571,9 @@ def compressor(ch: int, threshold: int, ratio: int, attack: int, release: int, g
 
 
 def compressor_linked(ch_odd: int, params: dict, on: bool) -> bytes:
-    """Kanalpaar ungerade+gerade verbunden: beide Blöcke in einer Nachricht (02 links, 03 rechts)."""
+    """Linked odd+even channel pair: both blocks in one message (02 left, 03 right)."""
     if ch_odd % 2 != 1:
-        raise ValueError("Link beginnt bei einem ungeraden Kanal")
+        raise ValueError("Link starts at an odd channel")
     p = dict(params)
     return (compressor(ch_odd, **p, on=on, link=LINK_LEFT)
             + compressor(ch_odd + 1, **p, on=on, link=LINK_RIGHT))
@@ -610,7 +610,7 @@ def computer_to_stereo(on: bool) -> bytes:
 
 
 def clock_source(src: int, optical_high: Optional[bool] = None) -> bytes:
-    """Achtung: extern (2–4) nur mit Zustimmung des Nutzers."""
+    """Caution: external (2–4) only with the user's consent."""
     if src not in CLOCK_SOURCES:
         raise ValueError(src)
     cmds = [Global(0x19, src)]
@@ -640,5 +640,5 @@ def gr_query(ch: int) -> bytes:
 
 
 def save_into_unit() -> bytes:
-    """Nur auf ausdrücklichen Wunsch senden."""
+    """Send only on explicit request."""
     return Save().encode()

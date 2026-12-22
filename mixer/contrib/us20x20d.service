@@ -1,16 +1,16 @@
-# systemd-User-Dienst für die US-20x20-Web-Oberfläche.
-# install.sh setzt @PROJEKT@ ein und legt die Datei nach ~/.config/systemd/user/.
+# systemd user service for the US-20x20 web UI.
+# install.sh fills in @PROJECT@ and puts the file into ~/.config/systemd/user/.
 [Unit]
-Description=TASCAM US-20x20 Mixer (Web-Oberfläche, Port 8020)
+Description=TASCAM US-20x20 Mixer (web UI, port 8020)
 After=network-online.target sound.target
 
 [Service]
 Type=simple
-WorkingDirectory=@PROJEKT@
+WorkingDirectory=@PROJECT@
 ExecStart=/usr/bin/python3 -u -m us20x20.server
 Restart=on-failure
 RestartSec=3
-# Ohne PIN startet der Dienst nicht: einmal  bin/us20x20d --set-pin  ausführen.
+# Without a PIN the service does not start: run  bin/us20x20d --set-pin  once.
 Environment=PYTHONDONTWRITEBYTECODE=1
 
 [Install]

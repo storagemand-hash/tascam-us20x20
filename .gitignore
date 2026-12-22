@@ -1,9 +1,9 @@
 __pycache__/
 *.pyc
-# erzeugt
+# generated
 mixer/deploy/
 driver/logs/
-# Mitschnitte und Fremdmaterial liegen im Archiv neben dem Repository
+# Captures and third-party material live in the archive next to the repository
 *.pcapng
 *.pdf
 *.exe

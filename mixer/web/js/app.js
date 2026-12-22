@@ -1,4 +1,4 @@
-// Grundgerüst: Skalierung, Seitenwechsel, Anmeldung, Statuschips; Mixer-Seiten mit Kanalzügen und Master.
+// Skeleton: scaling, page switching, login, status chips; mixer pages with channel strips and master.
 import { Connection } from './conn.js';
 import { SCALE } from './controls.js';
 import { Binder } from './binder.js';
@@ -11,7 +11,7 @@ import { confirmDialog } from './dialog.js';
 const STAGE_W = 1280, STAGE_H = 900;
 const $ = (sel) => document.querySelector(sel);
 
-// --- Skalierung: die Bühne 1280 × 900 füllt das Fenster, Proportionen bleiben gleich --------
+// --- Scaling: the 1280 × 900 stage fills the window, proportions stay the same -------------
 export let scale = 1;
 function fit() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -23,8 +23,8 @@ function fit() {
 window.addEventListener('resize', fit);
 window.visualViewport?.addEventListener('resize', fit);
 
-// --- Seiten ----------------------------------------------------------------------------------
-const PAGES = ['analog', 'digital', 'ausgaenge', 'geraet'];
+// --- Pages -----------------------------------------------------------------------------------
+const PAGES = ['analog', 'digital', 'outputs', 'device'];
 function showPage() {
   const page = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'analog';
   for (const sec of document.querySelectorAll('.page')) sec.hidden = sec.dataset.page !== page;
@@ -33,7 +33,7 @@ function showPage() {
 }
 window.addEventListener('hashchange', showPage);
 
-// --- Mixer-Seiten: Kanalzüge 1–10 und 11–20, je mit Master --------------------------------------
+// --- Mixer pages: channel strips 1–10 and 11–20, each with master -------------------------------
 const strips = {};
 const masters = [];
 function buildMixer(conn, binder) {
@@ -50,7 +50,7 @@ function buildMixer(conn, binder) {
     slot.append(m.root);
     masters.push(m);
   }
-  // Solo im AUDIO-I/F-Betrieb: der Dienst schaltet die anderen Kanäle stumm; hier wird das sichtbar.
+  // Solo in AUDIO I/F mode: the service mutes the other channels; this makes it visible here.
   binder.watch((p) => p === null || /^ch\.\d+\.(solo|mute)$/.test(p), () => {
     const mixerMode = conn.device.mode === 'MIXER';
     const anySolo = Object.values(conn.state?.ch || {}).some((c) => c.solo);
@@ -70,26 +70,26 @@ function buildMixer(conn, binder) {
   });
 }
 
-// Speichern im Gerät nur nach Rückfrage
+// Save to device only after confirmation
 async function confirmSave(conn) {
   const ok = await confirmDialog({
-    title: 'Im Gerät speichern?', yes: 'Speichern', danger: true,
-    text: 'Der aktuelle Mixer-Stand wird dauerhaft im Gerät gesichert und gilt dann auch ohne Rechner. ' +
-      'Der bisher im Gerät gespeicherte Stand wird überschrieben.',
+    title: 'Save to device?', yes: 'Save', danger: true,
+    text: 'The current mixer state is stored permanently in the device and then also applies without a computer. ' +
+      'The state previously saved in the device is overwritten.',
   });
   if (ok) conn.send({ t: 'save', confirm: true });
 }
 
-// --- Seiten Ausgänge und Gerät -----------------------------------------------------------------
+// --- Outputs and Device pages ------------------------------------------------------------------
 function buildOtherPages(conn, binder) {
   const outputs = createOutputs(binder, conn, { onSave: () => confirmSave(conn) });
-  $('#page-ausgaenge').replaceChildren(outputs.root);
+  $('#page-outputs').replaceChildren(outputs.root);
   masters.push({ setMeter() {}, setUnsaved: outputs.setUnsaved });
   const dev = createDevicePage(binder, conn, { onSave: () => confirmSave(conn) });
-  $('#page-geraet').replaceChildren(dev.root);
+  $('#page-device').replaceChildren(dev.root);
 }
 
-// --- Statuschips -----------------------------------------------------------------------------
+// --- Status chips ----------------------------------------------------------------------------
 function chip(id, text, level) {
   const el = $(id);
   const txt = el.querySelector('.txt');
@@ -100,13 +100,13 @@ function chip(id, text, level) {
 
 function renderDevice(d) {
   if (!d.connected) {
-    chip('#chip-mode', d.fake ? 'Schein-Gerät' : 'Gerät getrennt');
+    chip('#chip-mode', d.fake ? 'Fake device' : 'Device disconnected');
     chip('#chip-rate', '–');
     chip('#chip-clock', '–', 'bad');
     chip('#chip-fw', '–');
   } else {
-    chip('#chip-mode', d.fake ? `${d.mode} (Schein)` : (d.mode ?? '–'));
-    chip('#chip-rate', d.rate ? `${(d.rate / 1000).toLocaleString('de-DE')} kHz` : '–');
+    chip('#chip-mode', d.fake ? `${d.mode} (fake)` : (d.mode ?? '–'));
+    chip('#chip-rate', d.rate ? `${(d.rate / 1000).toLocaleString('en-US')} kHz` : '–');
     chip('#chip-clock', d.clock ?? '–', d.locked ? 'ok' : 'bad');
     chip('#chip-fw', d.fw ? `FW ${(d.fw / 100).toFixed(2)}` : '–');
   }
@@ -114,7 +114,7 @@ function renderDevice(d) {
   masters.forEach((m) => m.setUnsaved(d.unsaved, d.connected));
 }
 
-// --- Anmeldung -------------------------------------------------------------------------------
+// --- Login -----------------------------------------------------------------------------------
 function setupLogin(conn) {
   const pin = $('#pin');
   $('#keypad').addEventListener('click', (e) => {
@@ -125,8 +125,8 @@ function setupLogin(conn) {
   });
   $('#login-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    if (!/^\d{4,12}$/.test(pin.value)) { loginMsg('4 bis 12 Ziffern', true); return; }
-    loginMsg('prüfe …');
+    if (!/^\d{4,12}$/.test(pin.value)) { loginMsg('4 to 12 digits', true); return; }
+    loginMsg('checking …');
     conn.login(pin.value);
     pin.value = '';
   });
@@ -147,7 +147,7 @@ function loginMsg(text, err = false) {
 // --- Start -----------------------------------------------------------------------------------
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 export const conn = new Connection(wsUrl);
-window.us20x20 = conn;              // zum Ausprobieren in der Browser-Konsole
+window.us20x20 = conn;              // for experiments in the browser console
 
 function setOffline(off) { document.body.classList.toggle('offline', off); }
 
@@ -155,7 +155,7 @@ conn.addEventListener('status', (e) => chip('#chip-conn', e.detail.text, e.detai
 conn.addEventListener('offline', () => setOffline(true));
 conn.addEventListener('snapshot', () => setOffline(false));
 conn.addEventListener('device', (e) => renderDevice(e.detail));
-conn.addEventListener('error', (e) => console.warn('Dienst:', e.detail.msg));
+conn.addEventListener('error', (e) => console.warn('Service:', e.detail.msg));
 
 const binder = new Binder(conn);
 buildMixer(conn, binder);

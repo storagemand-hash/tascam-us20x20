@@ -1,44 +1,44 @@
 #!/usr/bin/env python3
 """
-TASCAM Settings Panel per Maus bedienen und dabei auf dem Host mitschneiden lassen.
+Operate the TASCAM Settings Panel with the mouse and have the host capture meanwhile.
 
-Alle Koordinaten sind relativ zur linken oberen Ecke des Panel-Fensters (1276 x 760).
-Vor jeder Mausaktion wird geprüft, dass das Panel im Vordergrund ist und kein
-anderes Fenster (z. B. ein Dialog) davor liegt. Sonst bricht das Skript ab.
+All coordinates are relative to the top left corner of the panel window (1276 x 760).
+Before every mouse action the script checks that the panel is in the foreground and no
+other window (e.g. a dialog) lies in front of it. Otherwise the script aborts.
 
-Handbuch: Doppelklick auf einen Fader = 0 dB, auf den Pan-Regler = Mitte.
+Manual: double-click on a fader = 0 dB, on the pan knob = center.
 """
 import os, subprocess, sys, time, warnings
 warnings.filterwarnings("ignore")
 import pyautogui, win32api, win32con, win32gui
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mitschnitt import start, warte, MITSCHNITTE
+from capture import start, wait, CAPTURES
 
-BILDER = r"C:\tascam\screens"
+IMAGES = r"C:\tascam\screens"
 pyautogui.PAUSE = 0.05
 LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "protokoll.md")
-DEKODER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tascam_decoder.py")
+DECODER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tascam_decoder.py")
 
 
-def kanal_x(k):
-    """Mitte des Kanalzugs k (1-20)."""
+def channel_x(k):
+    """Center of channel strip k (1-20)."""
     return round(40 + (k - 1) * 59)
 
 
-def fenster():
-    treffer = []
-    win32gui.EnumWindows(lambda h, _: treffer.append(h) if win32gui.IsWindowVisible(h)
+def window():
+    hits = []
+    win32gui.EnumWindows(lambda h, _: hits.append(h) if win32gui.IsWindowVisible(h)
                          and "US-20x20 Settings Panel" in win32gui.GetWindowText(h) else None, None)
-    if len(treffer) != 1:
-        raise SystemExit(f"Panel-Fenster nicht eindeutig: {len(treffer)}")
-    return treffer[0]
+    if len(hits) != 1:
+        raise SystemExit(f"Panel window not unique: {len(hits)}")
+    return hits[0]
 
 
-def vorn():
-    h = fenster()
+def to_front():
+    h = window()
     if win32gui.GetForegroundWindow() != h:
-        # Alt-Taste antippen, sonst verweigert Windows den Fokuswechsel
+        # Tap the Alt key, otherwise Windows refuses the focus change
         win32api.keybd_event(win32con.VK_MENU, 0, 0, 0)
         try:
             win32gui.SetForegroundWindow(h)
@@ -46,167 +46,167 @@ def vorn():
             win32api.keybd_event(win32con.VK_MENU, 0, win32con.KEYEVENTF_KEYUP, 0)
         time.sleep(0.6)
     if win32gui.GetForegroundWindow() != h:
-        raise SystemExit("Panel ist nicht im Vordergrund: " + win32gui.GetWindowText(win32gui.GetForegroundWindow()))
+        raise SystemExit("Panel is not in the foreground: " + win32gui.GetWindowText(win32gui.GetForegroundWindow()))
     return h
 
 
-def punkt(x, y):
-    h = vorn()
+def point(x, y):
+    h = to_front()
     l, t, _, _ = win32gui.GetWindowRect(h)
     p = (l + x, t + y)
-    oben = win32gui.GetAncestor(win32gui.WindowFromPoint(p), win32con.GA_ROOT)
-    if oben != h:
-        raise SystemExit("Anderes Fenster über dem Panel: " + win32gui.GetWindowText(oben))
+    top = win32gui.GetAncestor(win32gui.WindowFromPoint(p), win32con.GA_ROOT)
+    if top != h:
+        raise SystemExit("Another window above the panel: " + win32gui.GetWindowText(top))
     return p
 
 
-def klick(x, y):
-    pyautogui.click(*punkt(x, y))
+def click(x, y):
+    pyautogui.click(*point(x, y))
 
 
-def doppelklick(x, y):
-    pyautogui.doubleClick(*punkt(x, y), interval=0.08)
+def double_click(x, y):
+    pyautogui.doubleClick(*point(x, y), interval=0.08)
 
 
-def ziehen(x, y, dx, dy, dauer=1.0, foto=None):
-    """foto: Name für ein Bild bei gedrückter Taste (das Panel zeigt Pan- und AUX-Werte nur dann)."""
-    a = punkt(x, y)
+def drag(x, y, dx, dy, duration=1.0, photo=None):
+    """photo: name for an image taken while the button is held (the panel shows pan and AUX values only then)."""
+    a = point(x, y)
     pyautogui.moveTo(*a)
     pyautogui.mouseDown()
     time.sleep(0.15)
-    pyautogui.moveTo(a[0] + dx, a[1] + dy, duration=dauer)
+    pyautogui.moveTo(a[0] + dx, a[1] + dy, duration=duration)
     time.sleep(0.15)
-    if foto:
-        l, t, r, b = win32gui.GetWindowRect(fenster())
-        pyautogui.screenshot(os.path.join(BILDER, foto + ".png"), region=(l, t, r - l, b - t))
+    if photo:
+        l, t, r, b = win32gui.GetWindowRect(window())
+        pyautogui.screenshot(os.path.join(IMAGES, photo + ".png"), region=(l, t, r - l, b - t))
     pyautogui.mouseUp()
 
 
-def bild(name, ausschnitt=None, zoom=1):
-    """Bildschirmfoto des Panels; ausschnitt = (x, y, breite, höhe) relativ zum Fenster."""
-    h = vorn()
+def image(name, region=None, zoom=1):
+    """Screenshot of the panel; region = (x, y, width, height) relative to the window."""
+    h = to_front()
     l, t, r, b = win32gui.GetWindowRect(h)
-    pyautogui.moveTo(l + 620, t + 5)   # Maus aus dem Weg
+    pyautogui.moveTo(l + 620, t + 5)   # mouse out of the way
     time.sleep(0.3)
-    x, y, w, hh = ausschnitt or (0, 0, r - l, b - t)
+    x, y, w, hh = region or (0, 0, r - l, b - t)
     im = pyautogui.screenshot(region=(l + x, t + y, w, hh))
     if zoom != 1:
         im = im.resize((w * zoom, hh * zoom))
-    os.makedirs(BILDER, exist_ok=True)
-    p = os.path.join(BILDER, name + ".png")
+    os.makedirs(IMAGES, exist_ok=True)
+    p = os.path.join(IMAGES, name + ".png")
     im.save(p)
     return p
 
 
-QUELLEN = ["MASTER L", "MASTER R"] + [f"AUX {i}" for i in range(1, 5)] + [f"COMPUTER {i}" for i in range(1, 21)]
+SOURCES = ["MASTER L", "MASTER R"] + [f"AUX {i}" for i in range(1, 5)] + [f"COMPUTER {i}" for i in range(1, 21)]
 
 
-def route(ausgang, quelle):
-    """Seite OUTPUT SETTING: Ausgang 1-20 (LINE OUT 1-10, COAX L/R, OPT 1-8) auf eine Quelle aus QUELLEN stellen."""
-    klick(1108, 208 + round((ausgang - 1) * 25))
+def route(output, source):
+    """Page OUTPUT SETTING: set output 1-20 (LINE OUT 1-10, COAX L/R, OPT 1-8) to a source from SOURCES."""
+    click(1108, 208 + round((output - 1) * 25))
     time.sleep(0.5)
     pyautogui.press("home")
-    pyautogui.press("down", presses=QUELLEN.index(quelle), interval=0.03)
+    pyautogui.press("down", presses=SOURCES.index(source), interval=0.03)
     pyautogui.press("enter")
     time.sleep(0.3)
 
-def experiment(name, aktion, notiz="", dauer=14, ausschnitt=None, zoom=1):
-    """Ein Mitschnitt mit genau einer Aktion, mit Bild vorher/nachher und Dekodierung."""
-    bild(name + "_vorher", ausschnitt, zoom)
-    start(name, dauer)
+def experiment(name, action, note="", duration=14, region=None, zoom=1):
+    """One capture with exactly one action, with before/after images and decoding."""
+    image(name + "_vorher", region, zoom)
+    start(name, duration)
     t0 = time.time()
     time.sleep(3)
-    aktion()
+    action()
     t1 = time.time() - t0
-    if t1 > dauer - 2:
-        print(f"WARNUNG: Aktion endete erst nach {t1:.1f} s")
-    bild(name + "_nachher", ausschnitt, zoom)
-    p = warte(name)
-    def dekodiere(*opt):
-        r = subprocess.run([sys.executable, DEKODER, p, *opt], capture_output=True, text=True,
+    if t1 > duration - 2:
+        print(f"WARNING: action only finished after {t1:.1f} s")
+    image(name + "_nachher", region, zoom)
+    p = wait(name)
+    def decode(*opt):
+        r = subprocess.run([sys.executable, DECODER, p, *opt], capture_output=True, text=True,
                            encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         return r.stdout + r.stderr
-    # --kurz lässt Elemente vom Typ 01 weg (Routing, AUX-Quelle), deshalb zusätzlich die vollen Nachrichten
-    voll = [z for z in dekodiere().splitlines() if not z.endswith("b1?")]   # b1? = laufende Abfrage zum gewählten Kanal
-    text = (dekodiere("--kurz") or "(keine Werte)\n") + f"-- {len(voll)} Nachrichten, die letzten:\n" + "\n".join(voll[-3:]) + "\n"
+    # --short omits elements of type 01 (routing, AUX source), so also include the full messages
+    full = [z for z in decode().splitlines() if not z.endswith("b1?")]   # b1? = recurring query for the selected channel
+    text = (decode("--short") or "(no values)\n") + f"-- {len(full)} messages, the last ones:\n" + "\n".join(full[-3:]) + "\n"
     print(f"== {name}\n{text}")
     with open(LOG, "a", encoding="utf-8", newline="\n") as f:
-        f.write(f"\n## {name} ({time.strftime('%d.%m.%Y %H:%M:%S')})\n\n{notiz}\n\n```\n{text.rstrip()}\n```\n")
+        f.write(f"\n## {name} ({time.strftime('%Y-%m-%d %H:%M:%S')})\n\n{note}\n\n```\n{text.rstrip()}\n```\n")
     return p
 
 
-# Regler der Seite MIXER: Name -> (Knopf x, y, Mitte des Wertfelds x, y)
-REGLER = {}
+# Knobs on the MIXER page: name -> (knob x, y, center of the value field x, y)
+KNOBS = {}
 for _n, _y in (("HIGH", 111), ("HIGHMID", 137), ("LOWMID", 163), ("LOW", 189)):
-    REGLER[_n + "_GAIN"] = (245, _y, 273, _y + 6)
-    REGLER[_n + "_FREQ"] = (325, _y, 353, _y + 6)
+    KNOBS[_n + "_GAIN"] = (245, _y, 273, _y + 6)
+    KNOBS[_n + "_FREQ"] = (325, _y, 353, _y + 6)
     if "MID" in _n:
-        REGLER[_n + "_Q"] = (405, _y, 433, _y + 6)
-REGLER.update(THRESHOLD=(625, 131, 660, 128), RATIO=(706, 131, 740, 128), CGAIN=(786, 131, 821, 128),
-              ATTACK=(625, 184, 660, 181), RELEASE=(706, 184, 740, 181))
+        KNOBS[_n + "_Q"] = (405, _y, 433, _y + 6)
+KNOBS.update(THRESHOLD=(625, 131, 660, 128), RATIO=(706, 131, 740, 128), CGAIN=(786, 131, 821, 128),
+             ATTACK=(625, 184, 660, 181), RELEASE=(706, 184, 740, 181))
 
 
-REFERENZ = os.path.join(BILDER, "40_zurueck.png")   # Panelbild mit den Ausgangswerten
+REFERENCE = os.path.join(IMAGES, "40_zurueck.png")   # panel image with the initial values
 
 
-def ausgangswert(regler):
-    """Regler auf Minimum, dann hochdrehen, bis das Wertfeld aussieht wie im Referenzbild."""
+def restore_initial(knob):
+    """Knob to minimum, then turn up until the value field looks like in the reference image."""
     from PIL import Image
-    x, y, fx, fy = REGLER[regler]
-    soll = Image.open(REFERENZ).convert("RGB").crop((fx - 20, fy - 8, fx + 20, fy + 8)).tobytes()
-    ziehen(x, y, 0, 260, 0.3)
+    x, y, fx, fy = KNOBS[knob]
+    target = Image.open(REFERENCE).convert("RGB").crop((fx - 20, fy - 8, fx + 20, fy + 8)).tobytes()
+    drag(x, y, 0, 260, 0.3)
     time.sleep(0.2)
-    ax, ay = punkt(x, y)
-    l, t, _, _ = win32gui.GetWindowRect(fenster())
+    ax, ay = point(x, y)
+    l, t, _, _ = win32gui.GetWindowRect(window())
     pyautogui.moveTo(ax, ay); pyautogui.mouseDown()
     try:
         for i in range(260):
             if i:
                 pyautogui.moveTo(ax, max(1, ay - i), _pause=False)
             time.sleep(0.03)
-            if pyautogui.screenshot(region=(l + fx - 20, t + fy - 8, 40, 16)).convert("RGB").tobytes() == soll:
-                print(f"{regler}: Ausgangswert wieder eingestellt ({i} px)")
+            if pyautogui.screenshot(region=(l + fx - 20, t + fy - 8, 40, 16)).convert("RGB").tobytes() == target:
+                print(f"{knob}: initial value restored ({i} px)")
                 return
     finally:
         pyautogui.mouseUp()
-    raise SystemExit(f"{regler}: Ausgangswert nicht gefunden")
+    raise SystemExit(f"{knob}: initial value not found")
 
-def rampe(name, regler, tag, schritte, notiz, px=1, dauer=22):
-    """Regler auf Minimum, dann im Mitschnitt Schritt für Schritt hoch, jede neue Anzeige fotografieren.
-    Danach wird der Ausgangswert wiederhergestellt. Bilder: NAME_werte.png"""
+def ramp(name, knob, tag, steps, note, px=1, duration=22):
+    """Knob to minimum, then step by step up during the capture, photographing every new display.
+    Afterwards the initial value is restored. Images: NAME_werte.png"""
     from PIL import Image
-    from tascam_decoder import zustaende
-    x, y, fx, fy = REGLER[regler]
-    ziehen(x, y, 0, 260, 0.4)
-    felder = []
+    from tascam_decoder import states
+    x, y, fx, fy = KNOBS[knob]
+    drag(x, y, 0, 260, 0.4)
+    fields = []
 
-    def lauf():
-        ax, ay = punkt(x, y)
-        l, t, _, _ = win32gui.GetWindowRect(fenster())
+    def run():
+        ax, ay = point(x, y)
+        l, t, _, _ = win32gui.GetWindowRect(window())
         pyautogui.moveTo(ax, ay); pyautogui.mouseDown()
         try:
-            for i in range(schritte + 1):
+            for i in range(steps + 1):
                 if i:
                     pyautogui.moveTo(ax, ay - i * px)
                 time.sleep(0.03)
                 im = pyautogui.screenshot(region=(l + fx - 20, t + fy - 8, 40, 16))
-                if not felder or im.tobytes() != felder[-1].tobytes():
-                    felder.append(im)
+                if not fields or im.tobytes() != fields[-1].tobytes():
+                    fields.append(im)
         finally:
             pyautogui.mouseUp()
 
-    p = experiment(name, lauf, notiz, dauer)
-    ausgangswert(regler)
+    p = experiment(name, run, note, duration)
+    restore_initial(knob)
     w = []
-    for (blk, ch, tg), v in zustaende(p).items():
+    for (blk, ch, tg), v in states(p).items():
         if tg == tag:
             w = [z for i, z in enumerate(v) if i == 0 or z != v[i - 1]]
-    text = f"{regler}: {len(felder)} verschiedene Anzeigen (erste = Minimum, vor dem ersten Senden), {len(w)} gesendete Werte: {w}"
+    text = f"{knob}: {len(fields)} distinct displays (first = minimum, before the first send), {len(w)} sent values: {w}"
     print(text)
     with open(LOG, "a", encoding="utf-8", newline="\n") as f:
         f.write("\n" + text + "\n")
     sp = 8
-    m = Image.new("RGB", (sp * 124, ((len(felder) + sp - 1) // sp) * 52))
-    for i, im in enumerate(felder):
+    m = Image.new("RGB", (sp * 124, ((len(fields) + sp - 1) // sp) * 52))
+    for i, im in enumerate(fields):
         m.paste(im.resize((120, 48)), ((i % sp) * 124, (i // sp) * 52))
-    m.save(os.path.join(BILDER, name + "_werte.png"))
+    m.save(os.path.join(IMAGES, name + "_werte.png"))
