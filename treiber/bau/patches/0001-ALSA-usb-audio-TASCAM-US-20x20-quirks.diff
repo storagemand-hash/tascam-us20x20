@@ -1,0 +1,89 @@
+diff --git a/sound/usb/format.c b/sound/usb/format.c
+index 1207c5078..5517ca365 100644
+--- a/sound/usb/format.c
++++ b/sound/usb/format.c
+@@ -304,6 +304,23 @@ static bool s1810c_valid_sample_rate(struct audioformat *fp,
+ 	return false;
+ }
+ 
++/*
++ * TASCAM US-20x20 offers two altsettings on both streaming interfaces:
++ * altset 1 with 20 channels and altset 2 with 12 channels, and reports
++ * 44.1 to 192 kHz for both. With 20 channels the device only works up
++ * to 96 kHz: at 176.4/192 kHz playback is distorted and capture stalls.
++ * This matches the endpoint size: wMaxPacketSize is 1024 bytes per
++ * microframe, but 20 ch x 3 bytes x 24 frames at 192 kHz needs 1440.
++ * Hide the high rates on altset 1 so that they end up on altset 2.
++ */
++static bool us20x20_valid_sample_rate(struct audioformat *fp,
++				      unsigned int rate)
++{
++	if (fp->altsetting == 1)
++		return rate <= 96000;
++	return true;
++}
++
+ /*
+  * Focusrite devices use rate pairs: 44100/48000, 88200/96000, and
+  * 176400/192000. Return true if rate is in the pair for max_rate.
+@@ -456,6 +473,11 @@ static int parse_uac2_sample_rate_range(struct snd_usb_audio *chip,
+ 			    !s1810c_valid_sample_rate(fp, rate))
+ 				goto skip_rate;
+ 
++			/* Filter out invalid rates on TASCAM US-20x20 */
++			if (chip->usb_id == USB_ID(0x0644, 0x8053) &&
++			    !us20x20_valid_sample_rate(fp, rate))
++				goto skip_rate;
++
+ 			/* Filter out invalid rates on Focusrite devices */
+ 			if (USB_ID_VENDOR(chip->usb_id) == 0x1235 &&
+ 			    !focusrite_valid_sample_rate(chip, fp, rate))
+diff --git a/sound/usb/implicit.c b/sound/usb/implicit.c
+index 77f06da93..d5698a40c 100644
+--- a/sound/usb/implicit.c
++++ b/sound/usb/implicit.c
+@@ -199,6 +199,31 @@ static int add_roland_capture_quirk(struct snd_usb_audio *chip,
+ 				       alts->desc.bInterfaceNumber, alts);
+ }
+ 
++/*
++ * TASCAM US-20x20: the device delivers capture data only while the
++ * playback endpoint is streaming. Like for Roland/BOSS, tie the capture
++ * stream to the playback data EP on the next interface (same altset,
++ * i.e. same channel count), so that it always runs in full-duplex and
++ * silence is sent when nothing is played.
++ */
++static int add_us20x20_capture_quirk(struct snd_usb_audio *chip,
++				     struct audioformat *fmt,
++				     struct usb_host_interface *alts)
++{
++	struct usb_endpoint_descriptor *epd;
++
++	alts = snd_usb_get_host_interface(chip,
++					  alts->desc.bInterfaceNumber + 1,
++					  alts->desc.bAlternateSetting);
++	if (!alts || alts->desc.bNumEndpoints < 1)
++		return 0;
++	epd = get_endpoint(alts, 0);
++	if (!usb_endpoint_is_isoc_out(epd))
++		return 0;
++	return add_implicit_fb_sync_ep(chip, fmt, epd->bEndpointAddress, 0,
++				       alts->desc.bInterfaceNumber, alts);
++}
++
+ /* Playback and capture EPs on Pioneer devices share the same iface/altset
+  * for the implicit feedback operation
+  */
+@@ -375,6 +400,12 @@ static int audioformat_capture_quirk(struct snd_usb_audio *chip,
+ 			return 1;
+ 	}
+ 
++	/* TASCAM US-20x20 captures only while playback is running */
++	if (chip->usb_id == USB_ID(0x0644, 0x8053)) {
++		if (add_us20x20_capture_quirk(chip, fmt, alts) > 0)
++			return 1;
++	}
++
+ 	if (is_pioneer_implicit_fb(chip, alts))
+ 		return 1; /* skip the quirk, also don't handle generic sync EP */
+ 	return 0;

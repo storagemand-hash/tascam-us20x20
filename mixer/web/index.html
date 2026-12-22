@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1a2438">
+<title>US-20x20 Mixer</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="css/mixer.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body class="offline">
+<div id="viewport">
+  <div id="stage">
+    <header class="topbar">
+      <div class="brand"><span class="brand-name">US-20x20</span><span class="brand-sub">Mixer</span></div>
+      <nav class="tabs" aria-label="Seiten">
+        <a href="#analog" data-page="analog">Analog 1–10</a>
+        <a href="#digital" data-page="digital">Digital 11–20</a>
+        <a href="#ausgaenge" data-page="ausgaenge">Ausgänge</a>
+        <a href="#geraet" data-page="geraet">Gerät</a>
+      </nav>
+      <div class="chips" aria-live="polite">
+        <span class="chip chip-warn" id="chip-unsaved" hidden>Nicht im Gerät gespeichert</span>
+        <span class="chip" id="chip-mode">–</span>
+        <span class="chip mono" id="chip-rate">–</span>
+        <span class="chip" id="chip-clock"><span class="dot"></span><span class="txt">–</span></span>
+        <span class="chip chip-dim" id="chip-fw">–</span>
+        <span class="chip" id="chip-conn"><span class="dot"></span><span class="txt">getrennt</span></span>
+      </div>
+    </header>
+
+    <main id="pages">
+      <section class="page" id="page-analog" data-page="analog" aria-label="Analog 1–10">
+        <div class="strips" data-first="1"></div>
+        <aside class="master-slot"></aside>
+      </section>
+      <section class="page" id="page-digital" data-page="digital" aria-label="Digital 11–20" hidden>
+        <div class="strips" data-first="11"></div>
+        <aside class="master-slot"></aside>
+      </section>
+      <section class="page" id="page-ausgaenge" data-page="ausgaenge" aria-label="Ausgänge" hidden>
+        
+      </section>
+      <section class="page" id="page-geraet" data-page="geraet" aria-label="Gerät" hidden>
+        
+      </section>
+      <div id="offline-veil" aria-hidden="true"><span id="offline-text">Keine Verbindung zum Dienst</span></div>
+    </main>
+
+    <div id="login" class="overlay" hidden>
+      <form class="login-card" id="login-form" autocomplete="off">
+        <h1>US-20x20 Mixer</h1>
+        <p id="login-msg">PIN eingeben</p>
+        <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12"
+               aria-label="PIN" autocomplete="off">
+        <div class="keypad" id="keypad">
+          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+          <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+          <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+          <button type="button" data-k="del" aria-label="Löschen">⌫</button><button type="button" data-k="0">0</button>
+          <button type="submit" class="ok">OK</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+</body>
+</html>

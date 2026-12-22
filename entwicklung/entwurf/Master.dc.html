@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Master-Sektion</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:280px;height:852px;box-sizing:border-box;background:#1d2126;border-left:1px solid #2c3138;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#c9cfd8">
+
+  <section style="flex:none;padding:12px 14px 14px;border-bottom:1px solid #111317;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <span style="font-size:11px;font-weight:700;letter-spacing:.12em;color:#e3c24f">REVERB</span>
+      <button style="height:20px;padding:0 8px;border-radius:4px;border:none;font-size:10px;font-weight:700;font-family:inherit;background:#2f8f55;color:#ffffff">ON</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px">
+      <sc-for list="{{types}}" as="t" hint-placeholder-count="5">
+        <button style="height:26px;border-radius:4px;border:1px solid #3a4049;font-size:10px;font-weight:700;font-family:inherit;padding:0;background:{{t.bg}};color:{{t.fg}}">{{t.name}}</button>
+      </sc-for>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
+      <sc-for list="{{rev}}" as="k" hint-placeholder-count="4">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px">
+          <span style="font-size:10px;color:#9aa3ae;white-space:nowrap">{{k.label}}</span>
+          <div aria-hidden="true" style="position:relative;width:36px;height:36px;border-radius:50%;background:#0d1014;box-shadow:0 2px 3px rgba(0,0,0,.55)">
+            <div style="position:absolute;inset:3px;border-radius:50%;background:{{k.cap}};transform:{{k.rot}}">
+              <div style="position:absolute;left:50%;top:3px;width:2px;height:36%;margin-left:-1px;border-radius:1px;background:#15181c"></div>
+            </div>
+          </div>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#e6e9ee;white-space:nowrap">{{k.val}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="flex:none;padding:12px 14px 14px;border-bottom:1px solid #111317;display:flex;flex-direction:column;gap:10px">
+    <span style="font-size:11px;font-weight:700;letter-spacing:.12em;color:#c9cfd8">AUX MASTER</span>
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
+      <sc-for list="{{auxm}}" as="k" hint-placeholder-count="4">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px">
+          <span style="font-size:10px;font-weight:700;color:#b4bcc7;white-space:nowrap">{{k.label}}</span>
+          <div aria-hidden="true" style="position:relative;width:36px;height:36px;border-radius:50%;background:#0d1014;box-shadow:0 2px 3px rgba(0,0,0,.55)">
+            <div style="position:absolute;inset:3px;border-radius:50%;background:{{k.cap}};transform:{{k.rot}}">
+              <div style="position:absolute;left:50%;top:3px;width:2px;height:36%;margin-left:-1px;border-radius:1px;background:#15181c"></div>
+            </div>
+          </div>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#e6e9ee;white-space:nowrap">{{k.val}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="flex:1;min-height:0;padding:12px 14px 12px;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <span style="font-size:11px;font-weight:700;letter-spacing:.12em;color:#c9cfd8">STEREO MASTER</span>
+      <button style="height:26px;padding:0 12px;border-radius:5px;border:1px solid #3a4049;font-size:11px;font-weight:700;font-family:inherit;background:#2b3038;color:#a3acb7">MUTE</button>
+    </div>
+    <div style="flex:1;min-height:0;display:flex;justify-content:center;gap:14px">
+      <div style="position:relative;width:28px">
+        <sc-for list="{{marks}}" as="m" hint-placeholder-count="9">
+          <span style="position:absolute;right:0;top:{{m.top}};transform:translateY(-50%);font-family:'IBM Plex Mono',monospace;font-size:10px;color:#8f98a4;line-height:1">{{m.t}}</span>
+        </sc-for>
+      </div>
+      <div style="position:relative;width:64px">
+        <div style="position:absolute;left:29px;top:3%;bottom:3%;width:6px;border-radius:2px;background:#0b0d10"></div>
+        <div aria-hidden="true" style="position:absolute;left:0;right:0;height:52px;top:{{capTop}};transform:translateY(-50%);border-radius:5px;background:linear-gradient(#a8423b,#7d2d28 45%,#6a2621 55%,#94392f);box-shadow:0 3px 6px rgba(0,0,0,.6)">
+          <div style="position:absolute;left:5px;right:5px;top:25px;height:3px;background:#ffffff"></div>
+        </div>
+      </div>
+      <sc-for list="{{lr}}" as="l" hint-placeholder-count="2">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+          <div aria-hidden="true" style="flex:1;position:relative;width:22px;border-radius:2px;overflow:hidden;background:linear-gradient(to top,#3cbf68 0%,#3cbf68 68%,#e6b33d 68%,#e6b33d 88%,#e5534b 88%)">
+            <div style="position:absolute;left:0;right:0;top:0;height:{{l.off}};background:#0d1014"></div>
+            <div style="position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 3px,#1d2126 3px 4px)"></div>
+          </div>
+          <span style="font-size:10px;font-weight:700;color:#9aa3ae">{{l.n}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="flex:none;padding:12px 14px 14px;border-top:1px solid #111317;background:#191c21;display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="width:8px;height:8px;border-radius:50%;background:#e6b33d;flex:none"></span>
+      <span style="font-size:12px;color:#c9cfd8;line-height:1.35">Änderungen noch nicht im Gerät gespeichert</span>
+    </div>
+    <button style="height:36px;border-radius:6px;border:1px solid #4a525c;background:#2b3038;color:#f1f3f6;font-size:13px;font-weight:600;font-family:inherit">Im Gerät speichern …</button>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":280,"height":852}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const MARKS = [[6,0],[0,.16],[-5,.28],[-10,.4],[-20,.58],[-30,.71],[-40,.81],[-60,.92],[null,1]];
+    const pos = (v) => {
+      if (v == null) return 1;
+      for (let i = 0; i < MARKS.length - 2; i++) {
+        const [a, pa] = MARKS[i], [b, pb] = MARKS[i + 1];
+        if (v <= a && v >= b) return pa + (pb - pa) * (a - v) / (a - b);
+      }
+      return .96;
+    };
+    const sgn = (v) => v > 0 ? '+' + v : v < 0 ? '−' + (-v) : '0';
+    const db = (v) => v == null ? '−∞' : sgn(v);
+    const rot = (f) => 'rotate(' + Math.round(-135 + 270 * Math.max(0, Math.min(1, f))) + 'deg)';
+    const Y = '#e3c24f', AUXC = ['#e3c24f', '#e98ab8', '#a596f2', '#6ccfd8'];
+    const types = ['HALL', 'ROOM', 'LIVE', 'STUDIO', 'PLATE'].map((name, i) => ({
+      name, bg: i === 0 ? '#e3c24f' : '#2b3038', fg: i === 0 ? '#1a1a1a' : '#a3acb7'
+    }));
+    const rev = [
+      { label: 'PRE ms', val: '90', cap: Y, rot: rot(90 / 250) },
+      { label: 'TIME s', val: '2,7', cap: Y, rot: rot(27 / 100) },
+      { label: 'DIFF', val: '20', cap: Y, rot: rot(20 / 100) },
+      { label: 'RETURN', val: '−18', cap: '#e6e9ee', rot: rot(1 - pos(-18)) }
+    ];
+    const lv = [0, -22, 0, 0];
+    const auxm = lv.map((v, i) => ({ label: i === 0 ? '1 · REV' : String(i + 1), val: db(v), cap: AUXC[i], rot: rot(1 - pos(v)) }));
+    const marks = MARKS.map(([v, t]) => ({ t: v == null ? '−∞' : sgn(v), top: (3 + 94 * t) + '%' }));
+    return { types, rev, auxm, marks, capTop: (3 + 94 * pos(-4)) + '%',
+      lr: [{ n: 'L', off: '34%' }, { n: 'R', off: '37%' }] };
+  }
+}
+</script>
+</body>
+</html>

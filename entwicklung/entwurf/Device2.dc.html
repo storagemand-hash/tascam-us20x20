@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>US-20x20 Mixer – Gerät</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1a2438}
+a{color:#c9cfd8;text-decoration:none}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="width:1280px;height:900px;background:#33476a;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#c3cede">
+  <header style="height:48px;flex:none;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;gap:28px;background:linear-gradient(#24344f,#1c2a42);border-bottom:2px solid #6f82a3">
+    <div style="display:flex;align-items:baseline;gap:8px">
+      <span style="font-size:18px;font-weight:700;color:#f1f3f6;letter-spacing:.01em">US-20x20</span>
+      <span style="font-size:14px;color:#c3cede">Mixer</span>
+    </div>
+    <nav aria-label="Seiten" style="display:flex;gap:4px">
+      <a href="Main2.dc.html" style="padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;color:#c3cede">Analog 1–10</a>
+      <a href="Digital2.dc.html" style="padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;color:#c3cede">Digital 11–20</a>
+      <a href="Outputs2.dc.html" style="padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;color:#c3cede">Ausgänge</a>
+      <a href="Device2.dc.html" style="padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;background:#e4e7eb;color:#1f2b3d">Gerät</a>
+    </nav>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center;font-size:12px;font-weight:600">
+      <span style="padding:5px 10px;border-radius:999px;background:#2f4466;color:#ffffff">{{modeName}}</span>
+      <span style="padding:5px 10px;border-radius:999px;background:#2f4466;color:#ffffff;font-family:'IBM Plex Mono',monospace">{{rateTxt}}</span>
+      <span style="padding:5px 10px;border-radius:999px;background:#2f4466;color:#ffffff;display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:{{lockC}}"></span>{{clockName}}</span>
+      <span style="padding:5px 10px;border-radius:999px;background:#2f4466;color:#c3cede">FW 2.00</span>
+    </div>
+  </header>
+
+  <div style="flex:1;min-height:0;padding:22px 24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start">
+
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <section style="border-radius:5px;background:linear-gradient(#dfe3e9,#d2d7df);box-shadow:inset 0 1px 0 #f4f6f9,0 3px 6px rgba(0,0,0,.45);padding:12px 14px 16px;display:flex;flex-direction:column;gap:12px;color:#1f2b3d">
+        <h2 style="margin:0;padding-bottom:6px;border-bottom:1px solid #aab3c0;font-size:12px;font-weight:700;letter-spacing:.12em">STATUS</h2>
+        <div style="border-radius:6px;padding:14px 16px;background:linear-gradient(#0f1a14,#14231a);box-shadow:inset 0 2px 6px rgba(0,0,0,.9),0 1px 0 #ffffff;font-family:'IBM Plex Mono',monospace;color:#8ff0b0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px">
+          <span style="color:#5fb37e">Gerät</span><span>US-20x20</span>
+          <span style="color:#5fb37e">Firmware</span><span>2.00 · Build 0053</span>
+          <span style="color:#5fb37e">Erstellt</span><span>30.08.2016 08:37</span>
+          <span style="color:#5fb37e">Rate</span><span>{{rateTxt}}</span>
+          <span style="color:#5fb37e">Clock</span><span>{{clockName}} · {{lockTxt}}</span>
+          <span style="color:#5fb37e">USB</span><span>verbunden · 0644:8053</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <span style="font-size:11px;font-weight:700;letter-spacing:.08em;color:#3a4659">BETRIEBSART</span>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
+            <sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+              <div style="display:flex;align-items:center;gap:7px;padding:8px 8px;border-radius:4px;background:#c4cad3;box-shadow:inset 0 1px 2px rgba(0,0,0,.25)">
+                <span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;flex:none;background:{{m.led}};box-shadow:{{m.glow}}"></span>
+                <span style="font-size:11px;font-weight:700;white-space:nowrap">{{m.name}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <p style="margin:0;font-size:12px;line-height:1.45;color:#3a4659">Umschalten nur mit der MODE-Taste am Gerät. Die App merkt den Wechsel und sendet das passende Routing.</p>
+        </div>
+      </section>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <section style="border-radius:5px;background:linear-gradient(#dfe3e9,#d2d7df);box-shadow:inset 0 1px 0 #f4f6f9,0 3px 6px rgba(0,0,0,.45);padding:12px 14px 16px;display:flex;flex-direction:column;gap:12px;color:#1f2b3d">
+        <h2 style="margin:0;padding-bottom:6px;border-bottom:1px solid #aab3c0;font-size:12px;font-weight:700;letter-spacing:.12em">CLOCK</h2>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:11px;font-weight:700;letter-spacing:.08em;color:#3a4659">QUELLE</span>
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px">
+            <sc-for list="{{clocks}}" as="c" hint-placeholder-count="4">
+              <button onClick="{{c.pick}}" style="height:34px;border:none;border-radius:4px;padding:0;font-family:inherit;font-size:11px;font-weight:700;background:{{c.bg}};color:{{c.fg}};box-shadow:{{c.sh}};cursor:pointer">{{c.name}}</button>
+            </sc-for>
+          </div>
+          <sc-if value="{{extWarn}}" hint-placeholder-val="{{ false }}">
+            <p style="margin:2px 0 0;font-size:12px;line-height:1.45;color:#7a2a1a">Ohne Signal an diesem Eingang rastet das Gerät nicht ein. Die App fragt vor dem Umschalten nach.</p>
+          </sc-if>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;opacity:{{optOpacity}}">
+          <span style="font-size:11px;font-weight:700;letter-spacing:.08em;color:#3a4659">BEREICH BEI OPTICAL</span>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">
+            <sc-for list="{{optRange}}" as="o" hint-placeholder-count="2">
+              <button onClick="{{o.pick}}" style="height:32px;border:none;border-radius:4px;padding:0;font-family:inherit;font-size:11px;font-weight:700;background:{{o.bg}};color:{{o.fg}};box-shadow:{{o.sh}};cursor:pointer">{{o.name}}</button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;opacity:{{rateOpacity}}">
+          <span style="font-size:11px;font-weight:700;letter-spacing:.08em;color:#3a4659">INTERNE SAMPLERATE</span>
+          <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px">
+            <sc-for list="{{rates}}" as="r" hint-placeholder-count="6">
+              <button onClick="{{r.pick}}" style="height:32px;border:none;border-radius:4px;padding:0;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;background:{{r.bg}};color:{{r.fg}};box-shadow:{{r.sh}};cursor:pointer">{{r.name}}</button>
+            </sc-for>
+          </div>
+          <p style="margin:0;font-size:12px;line-height:1.45;color:#3a4659">{{rateNote}}</p>
+        </div>
+      </section>
+
+      <section style="border-radius:5px;background:linear-gradient(#dfe3e9,#d2d7df);box-shadow:inset 0 1px 0 #f4f6f9,0 3px 6px rgba(0,0,0,.45);padding:12px 14px 16px;display:flex;flex-direction:column;gap:12px;color:#1f2b3d">
+        <h2 style="margin:0;padding-bottom:6px;border-bottom:1px solid #aab3c0;font-size:12px;font-weight:700;letter-spacing:.12em">DIGITAL</h2>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:11px;font-weight:700;letter-spacing:.08em;color:#3a4659">FORMAT AM COAX-AUSGANG</span>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">
+            <sc-for list="{{coax}}" as="o" hint-placeholder-count="2">
+              <button onClick="{{o.pick}}" style="height:32px;border:none;border-radius:4px;padding:0;font-family:inherit;font-size:11px;font-weight:700;background:{{o.bg}};color:{{o.fg}};box-shadow:{{o.sh}};cursor:pointer">{{o.name}}</button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div style="display:flex;flex-direction:column;gap:2px">
+            <span style="font-size:11px;font-weight:700;letter-spacing:.08em;color:#3a4659">MIXER TRUE BYPASS</span>
+            <span style="font-size:12px;line-height:1.4;color:#3a4659">Mixer-Bearbeitung umgehen, Signale bleiben bitgenau</span>
+          </div>
+          <button onClick="{{toggleBypass}}" aria-label="Mixer True Bypass" aria-pressed="{{bypassOn}}" style="width:54px;height:26px;flex:none;border:none;border-radius:13px;padding:0;position:relative;background:{{bypassTrack}};box-shadow:inset 0 2px 3px rgba(0,0,0,.6);cursor:pointer">
+            <span style="position:absolute;top:3px;left:{{bypassKnob}};width:20px;height:20px;border-radius:50%;background:linear-gradient(#ffffff,#c7ccd3);box-shadow:0 2px 3px rgba(0,0,0,.5)"></span>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <section style="border-radius:5px;background:linear-gradient(#dfe3e9,#d2d7df);box-shadow:inset 0 1px 0 #f4f6f9,0 3px 6px rgba(0,0,0,.45);padding:12px 14px 16px;display:flex;flex-direction:column;gap:10px;color:#1f2b3d">
+        <h2 style="margin:0;padding-bottom:6px;border-bottom:1px solid #aab3c0;font-size:12px;font-weight:700;letter-spacing:.12em">BEIM START DER APP</h2>
+        <p style="margin:0;font-size:12px;line-height:1.45;color:#3a4659">Das Gerät kann seine Mixer-Werte nicht melden. Die App kennt nur den Stand, den sie selbst gespeichert hat.</p>
+        <sc-for list="{{starts}}" as="s" hint-placeholder-count="2">
+          <button onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="display:flex;align-items:flex-start;gap:10px;padding:10px;border:none;border-radius:4px;text-align:left;font-family:inherit;background:{{s.bg}};box-shadow:{{s.sh}};cursor:pointer;color:#1f2b3d">
+            <span aria-hidden="true" style="margin-top:2px;width:14px;height:14px;border-radius:50%;flex:none;background:#ffffff;box-shadow:inset 0 1px 2px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center"><span style="width:8px;height:8px;border-radius:50%;background:{{s.dot}}"></span></span>
+            <span style="display:flex;flex-direction:column;gap:2px">
+              <span style="font-size:12px;font-weight:700">{{s.title}}</span>
+              <span style="font-size:12px;line-height:1.4;color:#3a4659">{{s.text}}</span>
+            </span>
+          </button>
+        </sc-for>
+      </section>
+
+      <section style="border-radius:5px;background:linear-gradient(#dfe3e9,#d2d7df);box-shadow:inset 0 1px 0 #f4f6f9,0 3px 6px rgba(0,0,0,.45);padding:12px 14px 16px;display:flex;flex-direction:column;gap:10px;color:#1f2b3d">
+        <h2 style="margin:0;padding-bottom:6px;border-bottom:1px solid #aab3c0;font-size:12px;font-weight:700;letter-spacing:.12em">SZENEN AUF DIESEM RECHNER</h2>
+        <div style="border-radius:4px;background:#f4f5f7;box-shadow:inset 0 1px 3px rgba(0,0,0,.3);display:flex;flex-direction:column">
+          <sc-for list="{{scenes}}" as="sc" hint-placeholder-count="3">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-bottom:1px solid #d6dbe2;font-size:13px;background:{{sc.bg}}">
+              <span style="font-weight:{{sc.w}}">{{sc.name}}</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#4a5568">{{sc.date}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
+          <button style="height:32px;border:none;border-radius:4px;font-family:inherit;font-size:12px;font-weight:600;background:linear-gradient(#eef0f3,#b7bec8);color:#1f2b3d;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.2),0 2px 3px rgba(20,30,50,.45)">Laden</button>
+          <button style="height:32px;border:none;border-radius:4px;font-family:inherit;font-size:12px;font-weight:600;background:linear-gradient(#eef0f3,#b7bec8);color:#1f2b3d;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.2),0 2px 3px rgba(20,30,50,.45)">Speichern unter …</button>
+          <button style="height:32px;border:none;border-radius:4px;font-family:inherit;font-size:12px;font-weight:600;background:linear-gradient(#eef0f3,#b7bec8);color:#1f2b3d;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.2),0 2px 3px rgba(20,30,50,.45)">Löschen</button>
+        </div>
+      </section>
+
+      <section style="border-radius:5px;background:#2a3b59;box-shadow:0 3px 6px rgba(0,0,0,.45);padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px">
+        <h2 style="margin:0;font-size:12px;font-weight:700;letter-spacing:.12em;color:#ffffff">IM GERÄT SPEICHERN</h2>
+        <p style="margin:0;font-size:12px;line-height:1.45;color:#e3e8f0">Sichert den aktuellen Zustand dauerhaft im Gerät, auch ohne Rechner. Der bisher gespeicherte Stand wird überschrieben.</p>
+        <button style="height:36px;border-radius:4px;border:none;background:linear-gradient(#eef0f3,#b7bec8);color:#1f2b3d;font-size:13px;font-weight:600;font-family:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.2),0 2px 4px rgba(0,0,0,.5)">Im Gerät speichern …</button>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["AUDIO I/F","MIC PRE","MIXER"],"default":"AUDIO I/F"},"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const mode = this.props.mode ?? 'AUDIO I/F';
+    const st = this.state || {};
+    const clock = st.clock ?? 0, opt = st.opt ?? 0, rate = st.rate ?? 1, coax = st.coax ?? 0;
+    const bypass = st.bypass ?? false, start = st.start ?? 0;
+    const SH = 'inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.22),0 2px 3px rgba(20,30,50,.45)';
+    const sel = (on) => on
+      ? { bg: 'linear-gradient(#8af0a6,#2fb35c)', fg: '#08260f', sh: SH + ',0 0 9px rgba(80,230,120,.55)' }
+      : { bg: 'linear-gradient(#f6f7f9,#bfc6cf)', fg: '#1f2b3d', sh: SH };
+    const set = (k, v) => () => this.setState({ [k]: v });
+    const CLK = ['INTERNAL', 'WORD', 'COAXIAL', 'OPTICAL'];
+    const RATES = ['44,1', '48', '88,2', '96', '176,4', '192'];
+    const mixer = mode === 'MIXER';
+    const locked = clock === 0;
+    return {
+      modeName: mode, clockName: CLK[clock],
+      rateTxt: (mixer ? RATES[rate] : '48') + ' kHz',
+      lockTxt: locked ? 'eingerastet' : 'kein Signal', lockC: locked ? '#45c46f' : '#ff4b3e',
+      modes: ['AUDIO I/F', 'MIC PRE', 'MIXER'].map((name) => ({ name,
+        led: name === mode ? 'radial-gradient(circle at 35% 30%,#d6ffe2,#2fd166 55%,#168a3c)' : 'radial-gradient(circle at 35% 30%,#7d8a82,#3d4741)',
+        glow: name === mode ? '0 0 8px rgba(60,230,110,.8)' : 'inset 0 1px 2px rgba(0,0,0,.6)' })),
+      clocks: CLK.map((name, i) => Object.assign({ name, pick: set('clock', i) }, sel(clock === i))),
+      extWarn: clock !== 0,
+      optOpacity: clock === 3 ? '1' : '.45',
+      optRange: ['Auto · 44,1–96 kHz', '176,4 / 192 kHz'].map((name, i) => Object.assign({ name, pick: set('opt', i) }, sel(opt === i))),
+      rateOpacity: mixer ? '1' : '.45',
+      rates: RATES.map((name, i) => Object.assign({ name, pick: set('rate', i) }, sel(mixer && rate === i))),
+      rateNote: mixer ? 'Gilt im MIXER-Betrieb, wenn das Gerät seinen eigenen Takt nutzt.' : 'Nur im MIXER-Betrieb. In AUDIO I/F legt das Audioprogramm am Rechner die Rate fest.',
+      coax: ['S/PDIF', 'AES/EBU'].map((name, i) => Object.assign({ name, pick: set('coax', i) }, sel(coax === i))),
+      toggleBypass: () => this.setState({ bypass: !bypass }), bypassOn: bypass ? 'true' : 'false',
+      bypassTrack: bypass ? 'linear-gradient(#2fb35c,#5fe089)' : '#1a2438', bypassKnob: bypass ? '31px' : '3px',
+      starts: [
+        { title: 'App-Stand ins Gerät schreiben', text: 'Wie das Tascam-Panel: Mixer, Routing und Einstellungen werden komplett gesendet.' },
+        { title: 'Gerät unverändert lassen', text: 'Das Gerät behält seinen Stand. Regler zeigen bis zur ersten Änderung den App-Stand, nicht das Gerät.' }
+      ].map((s, i) => Object.assign(s, { pick: set('start', i), on: start === i ? 'true' : 'false',
+        dot: start === i ? '#2fb35c' : 'transparent',
+        bg: start === i ? 'linear-gradient(#ffffff,#e6eaef)' : 'linear-gradient(#eef0f3,#cdd3db)',
+        sh: start === i ? 'inset 0 0 0 2px #2fb35c,0 2px 3px rgba(20,30,50,.35)' : SH })),
+      scenes: [
+        { name: 'Grundeinstellung', date: '22.12.2026', bg: '#dff3e6', w: '700' },
+        { name: '[Szene 2]', date: '—', bg: 'transparent', w: '500' },
+        { name: '[Szene 3]', date: '—', bg: 'transparent', w: '500' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+# erzeugt
+mixer/deploy/
+treiber/logs/
+# Mitschnitte und Fremdmaterial liegen im Archiv neben dem Repository
+*.pcapng
+*.pdf
+*.exe

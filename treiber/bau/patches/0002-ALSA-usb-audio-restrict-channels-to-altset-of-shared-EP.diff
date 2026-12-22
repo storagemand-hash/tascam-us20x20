@@ -1,0 +1,44 @@
+diff --git a/sound/usb/pcm.c b/sound/usb/pcm.c
+index 682b6c1fe..c26000443 100644
+--- a/sound/usb/pcm.c
++++ b/sound/usb/pcm.c
+@@ -911,6 +911,8 @@ static int hw_rule_channels(struct snd_pcm_hw_params *params,
+ 			    struct snd_pcm_hw_rule *rule)
+ {
+ 	struct snd_usb_substream *subs = rule->private;
++	struct snd_usb_audio *chip = subs->stream->chip;
++	const struct snd_usb_endpoint *ep;
+ 	const struct audioformat *fp;
+ 	struct snd_interval *it = hw_param_interval(params, SNDRV_PCM_HW_PARAM_CHANNELS);
+ 	unsigned int rmin, rmax;
+@@ -921,6 +923,30 @@ static int hw_rule_channels(struct snd_pcm_hw_params *params,
+ 	list_for_each_entry(fp, &subs->fmt_list, list) {
+ 		if (!hw_check_valid_format(subs, params, fp))
+ 			continue;
++
++		/*
++		 * If the data or the implicit fb sync EP is already in use by
++		 * another stream, only the audioformat (altset) it was set up
++		 * for can be opened; snd_usb_endpoint_open() would reject the
++		 * others later.
++		 */
++		ep = get_endpoint_in_use(chip, fp->endpoint,
++					 subs->data_endpoint);
++		if (ep && ep->cur_audiofmt != fp) {
++			hwc_debug("skip altset %d: ep#%x in use\n",
++				  fp->altsetting, fp->endpoint);
++			continue;
++		}
++		if (fp->implicit_fb) {
++			ep = get_endpoint_in_use(chip, fp->sync_ep,
++						 subs->sync_endpoint);
++			if (ep && (ep->iface != fp->sync_iface ||
++				   ep->altsetting != fp->sync_altsetting)) {
++				hwc_debug("skip altset %d: sync_ep#%x in use\n",
++					  fp->altsetting, fp->sync_ep);
++				continue;
++			}
++		}
+ 		rmin = min(rmin, fp->channels);
+ 		rmax = max(rmax, fp->channels);
+ 	}

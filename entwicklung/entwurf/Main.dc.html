@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>US-20x20 Mixer – Seite</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0f1114}
+a{color:#c9cfd8;text-decoration:none}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="width:1280px;height:900px;background:#181b20;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#c9cfd8">
+  <header style="height:48px;flex:none;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;gap:28px;background:#111418;border-bottom:1px solid #050607">
+    <div style="display:flex;align-items:baseline;gap:8px">
+      <span style="font-size:18px;font-weight:700;color:#f1f3f6;letter-spacing:.01em">US-20x20</span>
+      <span style="font-size:14px;color:#9aa3ae">Mixer</span>
+    </div>
+    <nav aria-label="Seiten" style="display:flex;gap:4px">
+      <a href="Main.dc.html" style="padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;background:{{tabA}};color:{{tabAfg}}">Analog 1–10</a>
+      <a href="Digital.dc.html" style="padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;background:{{tabD}};color:{{tabDfg}}">Digital 11–20</a>
+      <span style="padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;color:#9aa3ae">Ausgänge</span>
+      <span style="padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;color:#9aa3ae">Gerät</span>
+    </nav>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center;font-size:12px;font-weight:600">
+      <span style="padding:5px 10px;border-radius:999px;background:#23272e;color:#e6e9ee">AUDIO I/F</span>
+      <span style="padding:5px 10px;border-radius:999px;background:#23272e;color:#e6e9ee;font-family:'IBM Plex Mono',monospace">48 kHz</span>
+      <span style="padding:5px 10px;border-radius:999px;background:#23272e;color:#e6e9ee;display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:#45c46f"></span>INTERNAL</span>
+      <span style="padding:5px 10px;border-radius:999px;background:#23272e;color:#9aa3ae">FW 2.00</span>
+    </div>
+  </header>
+  <div style="flex:1;display:flex;min-height:0">
+    <sc-for list="{{strips}}" as="s" hint-placeholder-count="10">
+      <dc-import name="Strip" ch="{{s}}" hint-size="100px,852px"></dc-import>
+    </sc-for>
+    <dc-import name="Master" hint-size="280px,852px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"page":{"editor":"enum","options":["analog","digital"],"default":"analog"},"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const page = this.props.page ?? 'analog';
+    const base = (num, src) => ({
+      num, src, phase: false,
+      comp: { on: false, thr: 0, ratio: 0, gain: 0, att: 2, rel: 1, link: false },
+      eq: { on: false, lcf: false, hi: [0, 47], hm: [0, 27, 2], lm: [0, 14, 2], lo: [0, 5] },
+      aux: [{ tap: 1, lvl: null }, { tap: 1, lvl: null }, { tap: 1, lvl: null }, { tap: 1, lvl: null }],
+      pan: 0, mute: false, solo: false, fader: 0, meter: 0, gr: 0
+    });
+    let strips;
+    if (page === 'digital') {
+      const src = ['COAX L', 'COAX R', 'OPT 1', 'OPT 2', 'OPT 3', 'OPT 4', 'OPT 5', 'OPT 6', 'OPT 7', 'OPT 8'];
+      strips = src.map((s, i) => base(11 + i, s));
+      strips[0].pan = -20; strips[1].pan = 20; strips[0].meter = 0.48; strips[1].meter = 0.5;
+      strips[0].fader = -6; strips[1].fader = -6;
+      for (let i = 2; i < 10; i++) { strips[i].fader = null; }
+    } else {
+      const src = ['MIC/INST', 'MIC/INST', 'MIC/LINE', 'MIC/LINE', 'MIC/LINE', 'MIC/LINE', 'MIC/LINE', 'MIC/LINE', 'LINE', 'LINE'];
+      strips = src.map((s, i) => base(1 + i, s));
+      const c1 = strips[0];
+      c1.comp = { on: true, thr: -18, ratio: 9, gain: 4, att: 10, rel: 25, link: false };
+      c1.eq = { on: true, lcf: true, hi: [2, 51], hm: [3, 37, 3], lm: [-2, 14, 2], lo: [0, 5] };
+      c1.aux = [{ tap: 3, lvl: -10 }, { tap: 2, lvl: 0 }, { tap: 1, lvl: null }, { tap: 1, lvl: null }];
+      c1.meter = 0.74; c1.gr = 0.4;
+      ['Vocal', 'Gitarre', '', '', 'Drum L', 'Drum R'].forEach((n, i) => { strips[i].name = n; });
+      strips[1].pan = -8; strips[1].fader = -5; strips[1].meter = 0.58;
+      strips[2].mute = true; strips[2].meter = 0.3;
+      strips[4].solo = true; strips[4].comp.on = true; strips[4].comp.ratio = 5; strips[4].comp.gain = 2; strips[4].comp.thr = -12; strips[4].meter = 0.66; strips[4].pan = 6;
+      strips[6].comp.link = true; strips[7].comp.link = true;
+      strips[8].meter = 0.22; strips[9].meter = 0.2; strips[8].pan = -20; strips[9].pan = 20;
+    }
+    const st = this.state && this.state.open !== undefined ? this.state.open : (page === 'analog' ? { n: 1, w: 'eq' } : null);
+    strips.forEach((s) => {
+      s.open = st && st.n === s.num ? st.w : null;
+      s.toggle = (w) => this.setState({ open: st && st.n === s.num && st.w === w ? null : { n: s.num, w } });
+      s.closeAll = () => this.setState({ open: null });
+    });
+    const on = { bg: '#2f343c', fg: '#ffffff' }, off = { bg: 'transparent', fg: '#b4bcc7' };
+    const a = page === 'analog' ? on : off, d = page === 'digital' ? on : off;
+    return { strips, tabA: a.bg, tabAfg: a.fg, tabD: d.bg, tabDfg: d.fg };
+  }
+}
+</script>
+</body>
+</html>

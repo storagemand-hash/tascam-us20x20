@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=US-20x20 Mixer
+Comment=Mixer des TASCAM US-20x20 im Browser öffnen
+Exec=firefox --new-window http://localhost:8020/
+Icon=us20x20-mixer
+Terminal=false
+Categories=X-US20x20;AudioVideo;Audio;Mixer;

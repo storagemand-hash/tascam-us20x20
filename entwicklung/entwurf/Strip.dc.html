@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Kanalzug</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+input::placeholder{color:#6b665a}
+</style>
+</helmet>
+<div style="width:100px;height:852px;box-sizing:border-box;background:#22262c;border-right:1px solid #111317;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#c9cfd8;position:relative;z-index:{{z}}">
+
+  <section style="position:relative;flex:none;padding:6px 16px 8px 6px;border-bottom:1px solid #111317;display:flex;flex-direction:column;gap:4px">
+    <div style="display:flex;align-items:center;justify-content:space-between;height:18px">
+      <span style="font-size:10px;font-weight:700;letter-spacing:.12em;color:#ef9a5d">COMP</span>
+      <button style="height:18px;padding:0 6px;border-radius:4px;border:none;font-size:10px;font-weight:700;font-family:inherit;background:{{compOnBg}};color:{{compOnFg}}">ON</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px">
+      <sc-for list="{{comp}}" as="k" hint-placeholder-count="2">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+          <span style="font-size:10px;color:#9aa3ae;white-space:nowrap">{{k.label}}</span>
+          <div aria-hidden="true" style="position:relative;width:30px;height:30px;border-radius:50%;background:#0d1014;box-shadow:0 2px 3px rgba(0,0,0,.55)">
+            <div style="position:absolute;inset:3px;border-radius:50%;background:{{k.cap}};transform:{{k.rot}}">
+              <div style="position:absolute;left:50%;top:2px;width:2px;height:38%;margin-left:-1px;border-radius:1px;background:#ffffff"></div>
+            </div>
+          </div>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#e6e9ee;white-space:nowrap">{{k.val}}</span>
+        </div>
+      </sc-for>
+    </div>
+    <div aria-hidden="true" style="height:4px;border-radius:2px;background:#0d1014;position:relative;overflow:hidden">
+      <div style="position:absolute;right:0;top:0;bottom:0;width:{{grW}};background:#e8833a"></div>
+    </div>
+    <button onClick="{{toggleComp}}" aria-label="Weitere Kompressor-Regler" style="position:absolute;right:0;top:28px;bottom:8px;width:11px;border:none;border-radius:4px 0 0 4px;padding:0;display:flex;align-items:center;justify-content:center;background:{{compTabBg}};cursor:pointer">
+      <svg width="6" height="9" viewBox="0 0 6 9" aria-hidden="true" style="transform:{{compTabRot}}"><path d="M0 0 L6 4.5 L0 9 Z" fill="{{compTabFg}}"></path></svg>
+    </button>
+    <sc-if value="{{compOpen}}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute;left:100%;top:-1px;width:176px;box-sizing:border-box;padding:10px 10px 12px;border-radius:0 8px 8px 8px;background:#2c3139;border:1px solid #4a525c;box-shadow:0 10px 24px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:8px">
+        <span style="font-size:10px;font-weight:700;letter-spacing:.12em;color:#ef9a5d">COMP · KANAL {{num}}</span>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px">
+          <sc-for list="{{compMore}}" as="k" hint-placeholder-count="3">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+              <span style="font-size:10px;color:#a3acb7;white-space:nowrap">{{k.label}}</span>
+              <div aria-hidden="true" style="position:relative;width:30px;height:30px;border-radius:50%;background:#0d1014;box-shadow:0 2px 3px rgba(0,0,0,.55)">
+                <div style="position:absolute;inset:3px;border-radius:50%;background:{{k.cap}};transform:{{k.rot}}">
+                  <div style="position:absolute;left:50%;top:2px;width:2px;height:38%;margin-left:-1px;border-radius:1px;background:#ffffff"></div>
+                </div>
+              </div>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#e6e9ee;white-space:nowrap">{{k.val}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <button style="height:24px;border-radius:4px;border:1px solid #4a525c;font-size:10px;font-weight:700;font-family:inherit;background:{{linkBg}};color:{{linkFg}}">LINK {{linkTxt}}</button>
+      </div>
+    </sc-if>
+  </section>
+
+  <section style="position:relative;flex:none;padding:6px 16px 8px 6px;border-bottom:1px solid #111317;display:flex;flex-direction:column;gap:4px">
+    <div style="display:flex;align-items:center;justify-content:space-between;height:18px">
+      <span style="font-size:10px;font-weight:700;letter-spacing:.12em;color:#7cc4f0">EQ</span>
+      <button style="height:18px;padding:0 6px;border-radius:4px;border:none;font-size:10px;font-weight:700;font-family:inherit;background:{{eqOnBg}};color:{{eqOnFg}}">ON</button>
+    </div>
+    <sc-for list="{{bands}}" as="b" hint-placeholder-count="4">
+      <div style="display:grid;grid-template-columns:18px 28px minmax(0,1fr);gap:4px;align-items:center;height:30px">
+        <span style="font-size:10px;font-weight:700;color:#b4bcc7">{{b.name}}</span>
+        <div aria-hidden="true" style="position:relative;width:28px;height:28px;border-radius:50%;background:#0d1014;box-shadow:0 2px 3px rgba(0,0,0,.55)">
+          <div style="position:absolute;inset:3px;border-radius:50%;background:{{b.g.cap}};transform:{{b.g.rot}}">
+            <div style="position:absolute;left:50%;top:2px;width:2px;height:38%;margin-left:-1px;border-radius:1px;background:#ffffff"></div>
+          </div>
+        </div>
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#e6e9ee;text-align:right">{{b.g.val}}</span>
+      </div>
+    </sc-for>
+    <button onClick="{{toggleEq}}" aria-label="Weitere EQ-Regler" style="position:absolute;right:0;top:28px;bottom:8px;width:11px;border:none;border-radius:4px 0 0 4px;padding:0;display:flex;align-items:center;justify-content:center;background:{{eqTabBg}};cursor:pointer">
+      <svg width="6" height="9" viewBox="0 0 6 9" aria-hidden="true" style="transform:{{eqTabRot}}"><path d="M0 0 L6 4.5 L0 9 Z" fill="{{eqTabFg}}"></path></svg>
+    </button>
+    <sc-if value="{{eqOpen}}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute;left:100%;top:-1px;width:196px;box-sizing:border-box;padding:10px 10px 12px;border-radius:0 8px 8px 8px;background:#2c3139;border:1px solid #4a525c;box-shadow:0 10px 24px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:6px">
+        <span style="font-size:10px;font-weight:700;letter-spacing:.12em;color:#7cc4f0">EQ · KANAL {{num}}</span>
+        <div style="display:grid;grid-template-columns:22px repeat(2,minmax(0,1fr));gap:4px;font-size:10px;color:#a3acb7;text-align:center">
+          <span></span><span>Hz</span><span>Q</span>
+        </div>
+        <sc-for list="{{bands}}" as="b" hint-placeholder-count="4">
+          <div style="display:grid;grid-template-columns:22px repeat(2,minmax(0,1fr));gap:4px;align-items:center">
+            <span style="font-size:10px;font-weight:700;color:#b4bcc7">{{b.name}}</span>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+              <div aria-hidden="true" style="position:relative;width:28px;height:28px;border-radius:50%;background:#0d1014;box-shadow:0 2px 3px rgba(0,0,0,.55)">
+                <div style="position:absolute;inset:3px;border-radius:50%;background:{{b.f.cap}};transform:{{b.f.rot}}">
+                  <div style="position:absolute;left:50%;top:2px;width:2px;height:38%;margin-left:-1px;border-radius:1px;background:#ffffff"></div>
+                </div>
+              </div>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#e6e9ee">{{b.f.val}}</span>
+            </div>
+            <sc-if value="{{b.hasQ}}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+                <div aria-hidden="true" style="position:relative;width:24px;height:24px;border-radius:50%;background:#0d1014;box-shadow:0 2px 3px rgba(0,0,0,.55)">
+                  <div style="position:absolute;inset:3px;border-radius:50%;background:#8b95a3;transform:{{b.q.rot}}">
+                    <div style="position:absolute;left:50%;top:2px;width:2px;height:38%;margin-left:-1px;border-radius:1px;background:#ffffff"></div>
+                  </div>
+                </div>
+                <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#e6e9ee">{{b.q.val}}</span>
+              </div>
+            </sc-if>
+            <sc-if value="{{b.isLo}}" hint-placeholder-val="{{ false }}">
+              <button style="height:24px;border-radius:4px;border:none;font-size:10px;font-weight:700;font-family:inherit;padding:0;background:{{lcfBg}};color:{{lcfFg}}">LOW CUT</button>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+  </section>
+
+  <section style="flex:none;padding:6px 6px 8px;border-bottom:1px solid #111317;display:flex;flex-direction:column;gap:4px">
+    <span style="font-size:10px;font-weight:700;letter-spacing:.12em;color:#e3c24f;height:18px;line-height:18px">AUX</span>
+    <sc-for list="{{aux}}" as="x" hint-placeholder-count="4">
+      <div style="display:grid;grid-template-columns:10px 28px minmax(0,1fr);gap:4px;align-items:center;height:32px">
+        <span style="font-size:10px;font-weight:700;color:#b4bcc7">{{x.n}}</span>
+        <div aria-hidden="true" style="position:relative;width:28px;height:28px;border-radius:50%;background:#0d1014;box-shadow:0 2px 3px rgba(0,0,0,.55)">
+          <div style="position:absolute;inset:3px;border-radius:50%;background:{{x.k.cap}};transform:{{x.k.rot}}">
+            <div style="position:absolute;left:50%;top:2px;width:2px;height:38%;margin-left:-1px;border-radius:1px;background:#15181c"></div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:2px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#e6e9ee;line-height:12px">{{x.k.val}}</span>
+          <button style="height:16px;border-radius:3px;border:none;font-size:9px;font-weight:700;font-family:inherit;padding:0;background:{{x.tapBg}};color:{{x.tapFg}}">{{x.tap}}</button>
+        </div>
+      </div>
+    </sc-for>
+  </section>
+
+  <div style="flex:none;padding:6px 10px 8px;border-bottom:1px solid #111317;display:flex;flex-direction:column;gap:3px">
+    <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700;color:#9aa3ae;line-height:1"><span>L</span><span>C</span><span>R</span></div>
+    <div aria-hidden="true" style="position:relative;height:10px">
+      <div style="position:absolute;left:0;right:0;top:4px;height:2px;background:#0d1014"></div>
+      <div style="position:absolute;left:50%;top:1px;width:1px;height:8px;background:#5b636e"></div>
+      <div style="position:absolute;top:0;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#5cc8ec;left:{{panLeft}}"></div>
+    </div>
+  </div>
+
+  <div style="flex:1;min-height:0;padding:10px 6px 8px;display:flex;flex-direction:column;gap:8px">
+    <div style="flex:1;min-height:0;display:flex;gap:4px">
+      <div style="display:flex;flex-direction:column;gap:6px;width:24px">
+        <button aria-label="Solo" style="width:24px;height:24px;border-radius:4px;border:1px solid #3a4049;font-size:11px;font-weight:700;font-family:inherit;padding:0;background:{{soloBg}};color:{{soloFg}}">S</button>
+        <button aria-label="Mute" style="width:24px;height:24px;border-radius:4px;border:1px solid #3a4049;font-size:11px;font-weight:700;font-family:inherit;padding:0;background:{{muteBg}};color:{{muteFg}}">M</button>
+        <button aria-label="Phase invertieren" style="width:24px;height:24px;border-radius:4px;border:1px solid #3a4049;font-size:12px;font-weight:600;font-family:inherit;padding:0;background:{{phaseBg}};color:{{phaseFg}}">Ø</button>
+      </div>
+      <div style="position:relative;width:20px">
+        <sc-for list="{{marks}}" as="m" hint-placeholder-count="9">
+          <span style="position:absolute;right:0;top:{{m.top}};transform:translateY(-50%);font-family:'IBM Plex Mono',monospace;font-size:9px;color:#8f98a4;line-height:1">{{m.t}}</span>
+        </sc-for>
+      </div>
+      <div style="position:relative;width:26px">
+        <div style="position:absolute;left:11px;top:3%;bottom:3%;width:4px;border-radius:2px;background:#0b0d10"></div>
+        <div aria-hidden="true" style="position:absolute;left:0;right:0;height:36px;top:{{capTop}};transform:translateY(-50%);border-radius:4px;background:linear-gradient(#5b636e,#3c434c 45%,#2c3138 55%,#4a525c);box-shadow:0 3px 5px rgba(0,0,0,.6)">
+          <div style="position:absolute;left:3px;right:3px;top:17px;height:2px;background:#f1f3f6"></div>
+        </div>
+      </div>
+      <div aria-hidden="true" style="position:relative;width:6px;border-radius:2px;overflow:hidden;background:linear-gradient(to top,#3cbf68 0%,#3cbf68 68%,#e6b33d 68%,#e6b33d 88%,#e5534b 88%)">
+        <div style="position:absolute;left:0;right:0;top:0;height:{{meterOff}};background:#0d1014"></div>
+        <div style="position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 3px,#22262c 3px 4px)"></div>
+      </div>
+    </div>
+    <div style="border-radius:3px;background:#e7e1cf;display:flex;flex-direction:column;align-items:stretch;color:#2a2722;overflow:hidden">
+      <button onClick="{{closeAll}}" aria-label="Kanal {{num}}: alle Klappfelder schließen" style="height:22px;border:none;border-bottom:1px solid #cfc8b3;background:#ddd6c1;color:#2a2722;font-size:15px;font-weight:700;font-family:inherit;padding:0;cursor:pointer">{{num}}</button>
+      <input aria-label="Name von Kanal {{num}}" defaultValue="{{label}}" placeholder="{{src}}" style="height:22px;border:none;background:transparent;text-align:center;font-size:11px;font-weight:600;font-family:inherit;color:#2a2722;padding:0 4px;min-width:0;outline-offset:-2px">
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"ch":{"editor":null},"$preview":{"width":100,"height":852}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const FREQ = [32,40,50,60,70,80,90,100,125,150,175,200,225,250,300,350,400,450,500,600,700,800,850,900,950,1000,1100,1200,1300,1400,1500,1600,1700,1800,1900,2000,2200,2400,2600,2800,3000,3200,3400,3600,3800,4000,4500,5000,5500,6000,6500,7000,7500,8000,9000,10000,11000,12000,13000,14000,15000,16000,17000,18000];
+    const QS = ['0,25','0,5','1','2','4','8','16'];
+    const RATIOS = ['1:1','1,1:1','1,3:1','1,5:1','1,7:1','2:1','2,5:1','3:1','3,5:1','4:1','5:1','6:1','8:1','16:1','∞:1'];
+    const MARKS = [[6,0],[0,.16],[-5,.28],[-10,.4],[-20,.58],[-30,.71],[-40,.81],[-60,.92],[null,1]];
+    const pos = (v) => {
+      if (v == null) return 1;
+      for (let i = 0; i < MARKS.length - 2; i++) {
+        const [a, pa] = MARKS[i], [b, pb] = MARKS[i + 1];
+        if (v <= a && v >= b) return pa + (pb - pa) * (a - v) / (a - b);
+      }
+      return .96;
+    };
+    const sgn = (v) => v > 0 ? '+' + v : v < 0 ? '−' + (-v) : '0';
+    const db = (v) => v == null ? '−∞' : sgn(v);
+    const hz = (f) => f >= 1000 ? String(f / 1000).replace('.', ',') + 'k' : String(f);
+    const knob = (label, val, frac, cap) => ({
+      label, val, cap, rot: 'rotate(' + Math.round(-135 + 270 * Math.max(0, Math.min(1, frac))) + 'deg)'
+    });
+    const btn = (on, bg, fg) => on ? { bg, fg } : { bg: '#2b3038', fg: '#a3acb7' };
+    const ch = this.props.ch ?? {
+      num: 1, src: 'MIC/INST', phase: false, open: null,
+      comp: { on: true, thr: -18, ratio: 9, gain: 4, att: 10, rel: 25, link: false },
+      eq: { on: true, lcf: false, hi: [2, 51], hm: [3, 37, 3], lm: [-2, 14, 2], lo: [0, 5] },
+      aux: [{ tap: 3, lvl: -10 }, { tap: 2, lvl: 0 }, { tap: 1, lvl: null }, { tap: 1, lvl: null }],
+      pan: 0, mute: false, solo: false, fader: 0, meter: 0.7, gr: 0.4
+    };
+    const open = ch.open || null;
+    const c = ch.comp, e = ch.eq;
+    const CC = '#e8833a', HI = '#5aa9e6', MID = '#4cbf9a';
+    const AUXC = ['#e3c24f', '#e98ab8', '#a596f2', '#6ccfd8'];
+    const comp = [knob('RATIO', RATIOS[c.ratio], c.ratio / 14, CC), knob('GAIN', sgn(c.gain), c.gain / 20, CC)];
+    const compMore = [
+      knob('THR', db(c.thr), (c.thr + 32) / 32, CC),
+      knob('ATT ms', String(c.att), (c.att - 2) / 198, '#8b95a3'),
+      knob('REL ms', String(c.rel * 10), (c.rel - 1) / 99, '#8b95a3')
+    ];
+    const g = (v, cap) => knob('', sgn(v), (v + 12) / 24, cap);
+    const band = (name, arr, cap, fmin, fmax, isLo) => ({
+      name, g: g(arr[0], cap), f: knob('', hz(FREQ[arr[1]]), (arr[1] - fmin) / (fmax - fmin), cap),
+      hasQ: arr.length > 2, q: arr.length > 2 ? knob('', QS[arr[2]], arr[2] / 6, '') : null, isLo
+    });
+    const bands = [band('HI', e.hi, HI, 32, 63, false), band('HM', e.hm, MID, 0, 63, false),
+      band('LM', e.lm, MID, 0, 63, false), band('LO', e.lo, HI, 0, 31, true)];
+    const TAPS = { 1: ['AUS', '#2b3038', '#a3acb7'], 2: ['PRE', '#4a3f1d', '#f0d77a'], 3: ['POST', '#e3c24f', '#1a1a1a'] };
+    const aux = ch.aux.map((a, i) => ({ n: String(i + 1), k: knob('', db(a.lvl), 1 - pos(a.lvl), AUXC[i]),
+      tap: TAPS[a.tap][0], tapBg: TAPS[a.tap][1], tapFg: TAPS[a.tap][2] }));
+    const marks = MARKS.map(([v, t]) => ({ t: v == null ? '−∞' : sgn(v), top: (3 + 94 * t) + '%' }));
+    const tab = (on) => on ? { bg: '#4a525c', fg: '#ffffff', rot: 'rotate(180deg)' } : { bg: '#2f343c', fg: '#a3acb7', rot: 'none' };
+    const ct = tab(open === 'comp'), et = tab(open === 'eq');
+    const toggle = (w) => () => { if (ch.toggle) ch.toggle(w); };
+    const ph = btn(ch.phase, '#3d7fc4', '#ffffff'), co = btn(c.on, '#2f8f55', '#ffffff'),
+      li = btn(c.link, '#e8833a', '#1a1a1a'), lc = btn(e.lcf, '#5aa9e6', '#10202c'),
+      eo = btn(e.on, '#2f8f55', '#ffffff'), so = btn(ch.solo, '#e6b33d', '#1a1a1a'), mu = btn(ch.mute, '#d0433a', '#ffffff');
+    const pair = ch.num % 2 ? (ch.num + 1) : (ch.num - 1);
+    return {
+      num: String(ch.num), label: ch.name || '', src: ch.src, z: open ? 30 : 1, closeAll: () => { if (ch.closeAll) ch.closeAll(); },
+      compOpen: open === 'comp', eqOpen: open === 'eq', toggleComp: toggle('comp'), toggleEq: toggle('eq'),
+      compTabBg: ct.bg, compTabFg: ct.fg, compTabRot: ct.rot, eqTabBg: et.bg, eqTabFg: et.fg, eqTabRot: et.rot,
+      phaseBg: ph.bg, phaseFg: ph.fg, compOnBg: co.bg, compOnFg: co.fg, linkBg: li.bg, linkFg: li.fg,
+      linkTxt: (ch.num % 2 ? ch.num + '+' + pair : pair + '+' + ch.num),
+      lcfBg: lc.bg, lcfFg: lc.fg, eqOnBg: eo.bg, eqOnFg: eo.fg, soloBg: so.bg, soloFg: so.fg, muteBg: mu.bg, muteFg: mu.fg,
+      grW: Math.round((ch.gr || 0) * 100) + '%', comp, compMore, bands, aux, marks,
+      panLeft: Math.round((ch.pan + 20) / 40 * 100) + '%',
+      capTop: (3 + 94 * pos(ch.fader)) + '%', meterOff: Math.round((1 - (ch.meter || 0)) * 100) + '%'
+    };
+  }
+}
+</script>
+</body>
+</html>
