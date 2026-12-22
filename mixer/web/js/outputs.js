@@ -110,7 +110,7 @@ export function createOutputs(binder, conn, { onSave }) {
     s.append(h, ...children);
     return s;
   }
-  const SUB = { 1: 'PHONES 1 · MONITOR', 2: 'PHONES 2 · MONITOR' };
+  const SUB = { 1: 'PHONES · MONITOR', 2: 'PHONES · MONITOR' };
   const col1 = el('div', 'out-col');
   col1.append(panel('LINE OUT', 'Outputs 1–10',
     Array.from({ length: 10 }, (_, i) => row(i + 1, `LINE OUT ${i + 1}`, SUB[i + 1] || 'balanced', 'line'))));
@@ -168,7 +168,7 @@ export function createOutputs(binder, conn, { onSave }) {
     l.append(d, el('span', '', { text: t }));
     leg.append(l);
   }
-  leg.append(el('p', 'out-note', { text: 'Each output has exactly one source. PHONES 1 and 2 monitor LINE OUT 1/2.' }));
+  leg.append(el('p', 'out-note', { text: 'Each output has exactly one source. PHONES monitors LINE OUT 1/2.' }));
 
   const save = saveBox(onSave);
   side.append(pre, bus, leg, el('div', 'out-spacer'), save.root);
