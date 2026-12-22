@@ -20,6 +20,6 @@ Material, das man für die Nutzung nicht braucht, das aber erklärt, woher das W
 | `panel.py`, `mitschnitt.py` | Windows-VM | Panel per Maus bedienen und auf dem Host mitschneiden lassen |
 | `ton.py`, `iso.py` | Windows-VM | Testton abspielen, Pegel aus dem Audio-Strom eines Mitschnitts lesen |
 
-Die Mitschnitte selbst (etwa 700 MB) sind nicht im Repository. Die Skripte erwarten sie im Archiv neben dem Repository (`../tascam-us20x20-archiv/mitschnitte/`) oder über die Umgebungsvariable `MITSCHNITTE`. Die Anleitungen in `vm/` beschreiben den ursprünglichen Aufbau mit der Freigabe als Laufwerk `Z:`; die Pfade dort sind historisch.
+Die Mitschnitte selbst (etwa 700 MB) sind nicht im Repository. Die Skripte erwarten sie im Archiv neben dem Repository (`../tascam-us20x20-archiv/mitschnitte/`) (dort als `mitschnitte.zip`, vorher entpacken) oder über die Umgebungsvariable `MITSCHNITTE`. Die Anleitungen in `vm/` beschreiben den ursprünglichen Aufbau mit der Freigabe als Laufwerk `Z:`; die Pfade dort sind historisch.
 
 Das Kernel-Vorbild für einen späteren Mixer-Treiber ist `sound/usb/mixer_us16x08.c` (Schwestergerät US-16x08) im Linux-Kernel.
