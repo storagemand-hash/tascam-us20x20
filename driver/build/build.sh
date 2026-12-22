@@ -41,8 +41,15 @@ if [ "$(echo "$QV" | cut -d- -f2 | cut -d. -f1)" = "$ABI" ]; then
   ok "source package linux-source-$KV $QV matches $(uname -r)"
 elif [ -n "$IGNORE_SOURCE_VERSION" ]; then
   warn "source package $QV does not match $(uname -r), continuing anyway (IGNORE_SOURCE_VERSION set)"
+elif [ "$(echo "$QV" | cut -d- -f2 | cut -d. -f1)" -gt "$ABI" ] 2>/dev/null; then
+  fail "Source package linux-source-$KV is $QV, newer than the running kernel $(uname -r). Either
+           install the source matching the running kernel:
+             sudo apt install --allow-downgrades linux-source-$KV=$KV-$ABI.$ABI
+           or update the kernel, reboot and run again:
+             sudo apt update && sudo apt full-upgrade && sudo reboot
+           (If no matching package is available: build anyway with IGNORE_SOURCE_VERSION=1.)"
 else
-  fail "Source package linux-source-$KV is $QV, kernel is $(uname -r). Update first:
+  fail "Source package linux-source-$KV is $QV, older than the running kernel $(uname -r). Update first:
            sudo apt update && sudo apt install --only-upgrade linux-source-$KV
            (If no matching package is available: build anyway with IGNORE_SOURCE_VERSION=1.)"
 fi

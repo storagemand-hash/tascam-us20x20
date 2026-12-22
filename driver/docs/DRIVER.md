@@ -99,9 +99,12 @@ x86_64-linux-gnu-gcc-15 --version
 ```bash
 KV=$(uname -r | cut -d- -f1)      # e.g. 7.0.0
 sudo apt update
-sudo apt install -y build-essential gcc-15 linux-headers-$(uname -r) linux-source-$KV mokutil shim-signed
+SRC=$(dpkg-query -W -f='${Version}' linux-image-$(uname -r))   # e.g. 7.0.0-48.48
+sudo apt install -y --allow-downgrades build-essential gcc-15 linux-headers-$(uname -r) linux-source-$KV=$SRC mokutil shim-signed
 ```
 
+`linux-source-$KV` is one package for all builds of a kernel version: without `=$SRC` apt installs the newest,
+which can be newer than the running kernel, and `build.sh` then refuses to build. `setup.sh` pins the version itself.
 If apt does not find `linux-source-$KV`, `apt search linux-source` shows the right package name.
 
 The build uses the Ubuntu source code, not upstream Linux. That way the module matches the running kernel exactly.
