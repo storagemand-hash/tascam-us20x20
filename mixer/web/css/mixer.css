@@ -315,8 +315,11 @@ body.offline #offline-veil { display: grid; }
 }
 .out-page { flex: 1; display: flex; min-width: 0; }
 .out-main { flex: 1; min-width: 0; padding: 20px 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 24px; align-items: start; }
+            gap: 24px; align-items: stretch; align-content: start; }
 .out-col { display: flex; flex-direction: column; gap: 16px; }
+/* LINE OUT is as tall as COAX and OPTICAL together; the extra height goes into the spacing between channels */
+.out-col-line .out-panel { flex: 1; }
+.out-col-line .out-row { flex: 1 1 58px; height: auto; min-height: 58px; }
 .out-panel, .dv-panel {
   border-radius: 5px; background: linear-gradient(var(--eq-panel), #d2d7df); color: var(--eq-text);
   box-shadow: inset 0 1px 0 #f4f6f9, 0 3px 6px rgba(0, 0, 0, .45); padding: 10px 12px 12px;

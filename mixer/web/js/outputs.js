@@ -111,7 +111,7 @@ export function createOutputs(binder, conn, { onSave }) {
     return s;
   }
   const SUB = { 1: 'PHONES · MONITOR', 2: 'PHONES · MONITOR' };
-  const col1 = el('div', 'out-col');
+  const col1 = el('div', 'out-col out-col-line');
   col1.append(panel('LINE OUT', 'Outputs 1–10',
     Array.from({ length: 10 }, (_, i) => row(i + 1, `LINE OUT ${i + 1}`, SUB[i + 1] || 'balanced', 'line'))));
   const col2 = el('div', 'out-col');
