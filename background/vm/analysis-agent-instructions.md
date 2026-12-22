@@ -101,6 +101,5 @@ For physical interventions (device off/on, buttons, cables) ask the user and wai
 
 ## Way of working
 
-- The user writes German and expects answers in German.
 - Report briefly in between which experiment is running. Only ask if something is blocking or is on the forbidden list.
 - Always write results to `Z:\` immediately, not only at the end.
