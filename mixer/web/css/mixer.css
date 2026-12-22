@@ -1,4 +1,4 @@
-/* US-20x20 Mixer – Farben und Maße aus Entwurf Variante B (entwurf/Main2.dc.html).
+/* US-20x20 Mixer – Farben und Maße aus Entwurf Variante B (mockups/Main2.dc.html).
    Gezeichnet wird auf einer festen Bühne von 1280 × 900, die als Ganzes skaliert wird. */
 :root {
   --bg-outer: #1a2438;
@@ -110,7 +110,7 @@ body.offline #offline-veil { display: grid; }
 .keypad button:active { transform: translateY(1px); filter: brightness(.92); }
 .keypad button.ok { background: linear-gradient(#7fd69a, #3d9e5e); color: #0d2414; }
 
-/* === Bedienelemente (Schritt 9), Maße und Farben aus entwurf/Strip2.dc.html ============ */
+/* === Bedienelemente (Schritt 9), Maße und Farben aus mockups/Strip2.dc.html ============ */
 .knob-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .knob-caption { font-size: 10px; color: var(--text-dim); white-space: nowrap; }
 .knob-value { font: 500 10px var(--mono); color: #fff; white-space: nowrap; line-height: 12px; }
@@ -206,7 +206,7 @@ body.offline #offline-veil { display: grid; }
 
 .disabled { opacity: .45; pointer-events: none; }
 
-/* === Kanalzug und Master (Schritt 10), nach entwurf/Strip2.dc.html und Master2.dc.html === */
+/* === Kanalzug und Master (Schritt 10), nach mockups/Strip2.dc.html und Master2.dc.html === */
 .strip {
   width: 100px; flex: none; height: 100%; position: relative; display: flex; flex-direction: column;
   background: linear-gradient(90deg, #2e4163, #364b70 12%, #34496d 88%, #2c3e5f);
@@ -309,7 +309,7 @@ body.offline #offline-veil { display: grid; }
                       background: linear-gradient(#eef0f3, #b7bec8); color: var(--eq-text); touch-action: manipulation; }
 .dialog-btns button.danger { background: linear-gradient(#ffb27a, #e8833a); color: #2a1400; }
 
-/* === Seiten Ausgänge und Gerät (Schritt 11), nach entwurf/Outputs2.dc.html und Device2.dc.html === */
+/* === Seiten Ausgänge und Gerät (Schritt 11), nach mockups/Outputs2.dc.html und Device2.dc.html === */
 .btn-light, .out-preset, .dv-btn, .dv-choice, .out-pkbtn, .out-src, .dv-radio, .dv-scene {
   font-family: var(--font); touch-action: manipulation; cursor: pointer; border: none;
 }

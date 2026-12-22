@@ -56,7 +56,7 @@ class PollerTest(unittest.TestCase):
         self.assertEqual(p.levels.gr[10], 0x210D)
 
     def test_mitschnitt_antworten(self):
-        with open(ROOT / "tests" / "daten" / "mitschnitt_in.txt") as f:
+        with open(ROOT / "tests" / "data" / "capture_in.txt") as f:
             replies = [bytes.fromhex(z.strip()) for z in f if z.strip()]
         p = Poller(FakeTransport(replies))
         while p.t.replies:

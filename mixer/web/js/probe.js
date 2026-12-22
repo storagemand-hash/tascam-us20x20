@@ -47,7 +47,7 @@ const flap = new Flap({ light: true, label: 'Weitere EQ-Regler', onToggle: () =>
 add('row-eq', flap.root);
 
 const auxKnob = (n, cap) => new Knob({ caption: `AUX ${n}`, values: DB_VALUES, def: null, cap, pointer: '#1a1d22', pos: faderPos, format: fmt.db, onChange: say(`aux ${n}`) }).wrap;
-const tap = new Cycle({ states: [{ value: 'aus', text: 'AUS', style: 'dark' }, { value: 'pre', text: 'PRE', style: 'pre' },
+const tap = new Cycle({ states: [{ value: 'off', text: 'AUS', style: 'dark' }, { value: 'pre', text: 'PRE', style: 'pre' },
   { value: 'post', text: 'POST', style: 'post' }], onChange: say('aux tap') });
 tap.root.style.height = '16px';
 tap.root.style.width = '40px';

@@ -7,13 +7,13 @@ Mixer, Routing und Geräteeinstellungen des TASCAM US-20x20 unter Linux steuern.
 Für den Betrieb wird zuerst der Ordner `deploy/` gebaut. Er enthält nur, was zum Laufen nötig ist: Dienst, Web-Oberfläche, Dienst- und Starter-Datei, udev-Regel und `install.sh`. Er steht nicht in git, sondern wird bei Bedarf neu erzeugt.
 
 ```sh
-tools/deploy_bauen.sh        # erzeugt deploy/ aus dem aktuellen Stand
+tools/build_deploy.sh        # erzeugt deploy/ aus dem aktuellen Stand
 cd deploy
 ./install.sh --system        # zeigt die einmaligen sudo-Befehle (Pakete, udev-Regel)
 ./install.sh                 # installieren oder aktualisieren
 ```
 
-`install.sh` kopiert das Programm nach `~/.local/share/us20x20-mixer` und richtet den User-Dienst `us20x20d` (Port 8020, startet mit der Anmeldung) und den Starter „US-20x20 Mixer“ ein. Beim ersten Mal fragt es nach einer PIN. Der Dienst läuft danach unabhängig vom Entwicklungsordner; eine neue Fassung kommt mit `tools/deploy_bauen.sh` und erneutem `./install.sh`.
+`install.sh` kopiert das Programm nach `~/.local/share/us20x20-mixer` und richtet den User-Dienst `us20x20d` (Port 8020, startet mit der Anmeldung) und den Starter „US-20x20 Mixer“ ein. Beim ersten Mal fragt es nach einer PIN. Der Dienst läuft danach unabhängig vom Entwicklungsordner; eine neue Fassung kommt mit `tools/build_deploy.sh` und erneutem `./install.sh`.
 
 Entfernen: `deploy/install.sh --entfernen`. Zustand, Szenen und PIN bleiben in `~/.config/us20x20`.
 
@@ -55,23 +55,23 @@ Der Dienst und die Kommandozeile können nicht gleichzeitig auf das Gerät zugre
 
 ```sh
 python3 -m unittest discover -s tests        # Tests, ohne Gerät
-python3 tools/dauerlauf.py --pin 1234 --port 8020 --url ws://127.0.0.1:8020/ws --minuten 30
+python3 tools/soak_test.py --pin 1234 --port 8020 --url ws://127.0.0.1:8020/ws --minuten 30
 ```
 
-`tools/probe_alle.py` prüft alle Parameter am Gerät mit einem Testton über die Schleife LINE OUT 3 → LINE IN 9. Vorher die Abhörregler zudrehen.
+`tools/probe_all.py` prüft alle Parameter am Gerät mit einem Testton über die Schleife LINE OUT 3 → LINE IN 9. Vorher die Abhörregler zudrehen.
 
 | Ordner | Inhalt |
 |---|---|
-| `docs/USB-SCHNITTSTELLE.md` | **maßgebliche Beschreibung des USB-Protokolls** |
-| `docs/ARCHITEKTUR.md` | Aufbau des Dienstes, Pfade, WebSocket-Nachrichten |
+| `docs/USB-PROTOCOL.md` | **maßgebliche Beschreibung des USB-Protokolls** |
+| `docs/ARCHITECTURE.md` | Aufbau des Dienstes, Pfade, WebSocket-Nachrichten |
 | `us20x20/` | Dienst `us20x20d` in Python: Protokoll, USB, Zustand, WebSocket, Kommandozeile |
 | `web/` | Web-Oberfläche (HTML, CSS, JavaScript ohne Build-Schritt); `probe.html` ist eine Testseite für die Bedienelemente |
 | `contrib/` | systemd-User-Dienst, Starter, udev-Regel, `install.sh`, README für deploy |
 | `tests/` | Tests mit unittest, Testdaten aus den USB-Mitschnitten |
-| `tools/` | `deploy_bauen.sh`, Dauerlauf, Messungen am Gerät, `mitschnitte_extrahieren.py` (erzeugt `tests/daten/`) |
-| `deploy/` | von `tools/deploy_bauen.sh` erzeugt, nicht in git |
+| `tools/` | `build_deploy.sh`, Dauerlauf, Messungen am Gerät, `extract_captures.py` (erzeugt `tests/data/`) |
+| `deploy/` | von `tools/build_deploy.sh` erzeugt, nicht in git |
 
-Der Entwicklungsverlauf steht in `../entwicklung/`, Belege und Analysewerkzeuge in `../hintergrund/`.
+Der Entwicklungsverlauf steht in `../development/`, Belege und Analysewerkzeuge in `../background/`.
 
 ## Ausblick Phase 3
 

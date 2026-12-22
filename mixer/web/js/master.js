@@ -1,4 +1,4 @@
-// Master-Sektion nach entwurf/Master2.dc.html: Reverb, AUX MASTER, roter Stereo-Fader, Speichern.
+// Master-Sektion nach mockups/Master2.dc.html: Reverb, AUX MASTER, roter Stereo-Fader, Speichern.
 import { el, range, fmt, faderPos, DB_VALUES, Knob, Fader, Toggle, Meter, faderScale, rawToDb } from './controls.js';
 
 const LAV = '#c6b6ee', AUXC = ['#c6b6ee', '#8fd0ee', '#8fd0ee', '#8fd0ee'];

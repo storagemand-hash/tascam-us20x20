@@ -2,7 +2,7 @@
 
   python3 -m us20x20.cli status [--hello] [--raw]   Status lesen (ändert nichts)
   python3 -m us20x20.cli meter [--sekunden N]       Pegel im Terminal anzeigen (ändert nichts)
-  python3 -m us20x20.cli set [--trocken] <Befehl …> Einstellung senden, Befehle: us20x20/befehle.py
+  python3 -m us20x20.cli set [--trocken] <Befehl …> Einstellung senden, Befehle: us20x20/commands.py
   python3 -m us20x20.cli zustand zeigen [PFAD]       App-Stand anzeigen (~/.config/us20x20/state.json)
   python3 -m us20x20.cli zustand setze PFAD WERT     App-Stand ändern und ans Gerät senden
   python3 -m us20x20.cli zustand schreiben           kompletten App-Stand ins Gerät schreiben
@@ -69,7 +69,7 @@ def show_status(s: dict):
 
 
 NAMES = [f"MIC {i}" for i in range(1, 9)] + ["LINE 9", "LINE 10", "COAX L", "COAX R"] + \
-        [f"OPT {i}" for i in range(1, 9)]          # Belegung laut USB-SCHNITTSTELLE.md
+        [f"OPT {i}" for i in range(1, 9)]          # Belegung laut USB-PROTOCOL.md
 BAR = 40            # Zeichen für −60 … 0 dB
 FLOOR = -60.0
 
@@ -256,7 +256,7 @@ def main(argv=None):
     me = sub.add_parser("meter", help="Pegel anzeigen, ändert nichts")
     me.add_argument("--sekunden", type=float, help="nach N Sekunden beenden")
     me.add_argument("--spitzen", action="store_true", help="ohne Anzeige, am Ende Höchstwerte ausgeben")
-    se = sub.add_parser("set", help="Einstellung senden (siehe us20x20/befehle.py)")
+    se = sub.add_parser("set", help="Einstellung senden (siehe us20x20/commands.py)")
     se.add_argument("--trocken", action="store_true", help="nur Bytes zeigen, nichts senden")
     se.add_argument("worte", nargs=argparse.REMAINDER)
     zu = sub.add_parser("zustand", help="App-Stand zeigen, ändern, ins Gerät schreiben")
@@ -278,10 +278,10 @@ def main(argv=None):
             sys.exit(f"Gerät nicht erreichbar: {e}")
         return
     if a.cmd == "set":
-        from .befehle import BefehlFehler, build
+        from .commands import CommandError, build
         try:
             data, allow = build(a.worte)
-        except BefehlFehler as e:
+        except CommandError as e:
             sys.exit(f"Fehler: {e}")
         print(data.hex(" "))
         if a.trocken:

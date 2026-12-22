@@ -3,11 +3,11 @@
 Laufen ohne Gerät: python3 -m unittest discover -s tests -v   (oder pytest, falls installiert)
 
 Geprüft wird gegen
-  - jedes Beispiel aus docs/USB-SCHNITTSTELLE.md (byte-genau über die Bau-Funktionen),
-  - jede vom Panel gesendete Nachricht aus 91 Mitschnitten (tests/daten/mitschnitt_out.txt):
+  - jedes Beispiel aus docs/USB-PROTOCOL.md (byte-genau über die Bau-Funktionen),
+  - jede vom Panel gesendete Nachricht aus 91 Mitschnitten (tests/data/capture_out.txt):
     zerlegen in Kommandos und wieder zusammensetzen muss exakt dieselben Bytes ergeben,
-  - jede Antwort des Geräts (tests/daten/mitschnitt_in.txt) muss sich auswerten lassen.
-Die Testdaten erzeugt tools/mitschnitte_extrahieren.py.
+  - jede Antwort des Geräts (tests/data/capture_in.txt) muss sich auswerten lassen.
+Die Testdaten erzeugt tools/extract_captures.py.
 """
 import math
 import pathlib
@@ -20,8 +20,8 @@ sys.path.insert(0, str(ROOT))
 
 from us20x20 import protocol as P  # noqa: E402
 
-DATEN = ROOT / "tests" / "daten"
-DOKU = ROOT / "docs" / "USB-SCHNITTSTELLE.md"
+DATEN = ROOT / "tests" / "data"
+DOKU = ROOT / "docs" / "USB-PROTOCOL.md"
 
 
 def h(s: str) -> bytes:
@@ -29,7 +29,7 @@ def h(s: str) -> bytes:
 
 
 def mitschnitt_out():
-    with open(DATEN / "mitschnitt_out.txt") as f:
+    with open(DATEN / "capture_out.txt") as f:
         zeilen = f.read().splitlines()
     for z in zeilen:
         if not z.startswith("#"):
@@ -38,14 +38,14 @@ def mitschnitt_out():
 
 
 def mitschnitt_in():
-    with open(DATEN / "mitschnitt_in.txt") as f:
+    with open(DATEN / "capture_in.txt") as f:
         zeilen = f.read().splitlines()
     for z in zeilen:
         if z.strip():
             yield bytes.fromhex(z.strip())
 
 
-# Beispiele aus USB-SCHNITTSTELLE.md und die Bau-Funktion, die sie erzeugen muss
+# Beispiele aus USB-PROTOCOL.md und die Bau-Funktion, die sie erzeugen muss
 DOKU_BEISPIELE = [
     ("61 02 04 62 02 14 81 02 f6", lambda: P.fader(20, -10)),
     ("61 02 04 62 02 01 82 02 81", lambda: P.pan(1, -20)),
@@ -120,7 +120,7 @@ class Umrechnung(unittest.TestCase):
             self.assertEqual(P.pan_from_step(-s), -P.pan_from_step(s))
 
     def test_meter(self):
-        # Tabelle aus USB-SCHNITTSTELLE.md, Abschnitt 12
+        # Tabelle aus USB-PROTOCOL.md, Abschnitt 12
         for roh, db in [(32767, 0), (16092, -6.2), (8046, -12.2), (3204, -20.2), (321, -40.2), (32, -60.2)]:
             self.assertAlmostEqual(P.meter_to_db(roh), db, delta=0.05)
         self.assertEqual(P.meter_to_db(0), -math.inf)

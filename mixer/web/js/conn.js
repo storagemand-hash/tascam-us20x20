@@ -147,7 +147,7 @@ export class Connection extends EventTarget {
   }
 
   // Wert setzen: sofort im Browser, gedrosselt zum Dienst. Der letzte Wert kommt immer an.
-  // extra: Zusatzfelder für die Nachricht, z. B. { einzeln: true } für einen Fader ohne seine Gruppe
+  // extra: Zusatzfelder für die Nachricht, z. B. { single: true } für einen Fader ohne seine Gruppe
   set(path, value, extra) {
     if (!this.online) return;
     if (extra) this.extra.set(path, extra); else this.extra.delete(path);
@@ -176,7 +176,7 @@ export class Connection extends EventTarget {
     this.lastLocal.set(path, performance.now());
     setPath(this.state, path, value);
     this.emit('change', { path, value, local: true });
-    this.send({ t: 'set', p: path, v: value, ja: true });
+    this.send({ t: 'set', p: path, v: value, confirm: true });
   }
 
   get(path) { return this.state ? getPath(this.state, path) : undefined; }

@@ -1,4 +1,4 @@
-// Kanalzug nach entwurf/Strip2.dc.html: COMP, EQ, AUX, Pan, Fader mit S/M/Ø, Nummer und Name.
+// Kanalzug nach mockups/Strip2.dc.html: COMP, EQ, AUX, Pan, Fader mit S/M/Ø, Nummer und Name.
 import {
   el, range, fmt, faderPos, DB_VALUES, SCALE, Knob, Fader, Pan, Toggle, Cycle, Flap, Meter, GrBar, faderScale, rawToDb,
 } from './controls.js';
@@ -139,7 +139,7 @@ export function createStrip(n, binder, conn) {
     const prev = knob.onChange;
     knob.onChange = (v) => { val.textContent = fmt.db(v); prev(v); };
     const tap = binder.control(p(`aux.${a}.tap`), new Cycle({
-      states: [{ value: 'aus', text: 'AUS', style: 'dark' }, { value: 'pre', text: 'PRE', style: 'pre' },
+      states: [{ value: 'off', text: 'AUS', style: 'dark' }, { value: 'pre', text: 'PRE', style: 'pre' },
         { value: 'post', text: 'POST', style: 'post' }], label: `AUX ${a} Abgriff Kanal ${n}`, cls: 'st-tap' }));
     const right = el('div', 'st-auxright');
     right.append(val, tap.root);
@@ -163,7 +163,7 @@ export function createStrip(n, binder, conn) {
   const fader = new Fader({ label: `Fader Kanal ${n}` });
   let single = false;
   const strip = { abgleich: false, grouped: false };
-  fader.onChange = (v) => conn.set(p('fader'), v, single || strip.abgleich ? { einzeln: true } : undefined);
+  fader.onChange = (v) => conn.set(p('fader'), v, single || strip.abgleich ? { single: true } : undefined);
   binder.on(p('fader'), (v) => fader.set(v));
   let longTimer = null, downAt = null;
   const markSingle = (on) => { single = on; fader.root.classList.toggle('single', on || strip.abgleich); };

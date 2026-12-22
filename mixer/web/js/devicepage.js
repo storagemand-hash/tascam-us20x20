@@ -1,4 +1,4 @@
-// Seite „Gerät“ nach entwurf/Device2.dc.html: Status, Clock, Digital, Startverhalten, Szenen, Speichern,
+// Seite „Gerät“ nach mockups/Device2.dc.html: Status, Clock, Digital, Startverhalten, Szenen, Speichern,
 // dazu PIN ändern und verbundene Geräte.
 import { el } from './controls.js';
 import { switchCtl } from './outputs.js';
@@ -170,8 +170,8 @@ export function createDevicePage(binder, conn, { onSave }) {
   // --- Startverhalten --------------------------------------------------------------------------
   const sv = panel('BEIM START DES DIENSTES');
   sv.append(el('p', 'dv-note', { text: 'Das Gerät kann seine Mixer-Werte nicht melden. Der Dienst kennt nur den Stand, den er selbst gespeichert hat.' }));
-  const starts = [['schreiben', 'Stand des Dienstes ins Gerät schreiben', 'Wie das Tascam-Panel: Mixer, Routing und Einstellungen werden komplett gesendet.'],
-    ['unveraendert', 'Gerät unverändert lassen', 'Das Gerät behält seinen Stand. Regler zeigen bis zur ersten Änderung den Stand des Dienstes, nicht das Gerät.']]
+  const starts = [['write', 'Stand des Dienstes ins Gerät schreiben', 'Wie das Tascam-Panel: Mixer, Routing und Einstellungen werden komplett gesendet.'],
+    ['keep', 'Gerät unverändert lassen', 'Das Gerät behält seinen Stand. Regler zeigen bis zur ersten Änderung den Stand des Dienstes, nicht das Gerät.']]
     .map(([v, title, text]) => {
       const b = el('button', 'dv-radio', { type: 'button', role: 'radio', 'aria-checked': 'false' });
       const t = el('span', 'dv-radiotxt');

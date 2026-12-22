@@ -77,7 +77,7 @@ async function confirmSave(conn) {
     text: 'Der aktuelle Mixer-Stand wird dauerhaft im Gerät gesichert und gilt dann auch ohne Rechner. ' +
       'Der bisher im Gerät gespeicherte Stand wird überschrieben.',
   });
-  if (ok) conn.send({ t: 'save', ja: true });
+  if (ok) conn.send({ t: 'save', confirm: true });
 }
 
 // --- Seiten Ausgänge und Gerät -----------------------------------------------------------------

@@ -214,7 +214,7 @@ class Dateien(unittest.TestCase):
         self.store.state_file.write_text(json.dumps({"mixer": {"ch": {"1": {"fader": 99}}}}))
         st = self.store.load_state()
         self.assertEqual(st.get("ch.1.fader"), 0)
-        self.assertTrue(list(self.store.dir.glob("state.kaputt-*.json")))
+        self.assertTrue(list(self.store.dir.glob("state.broken-*.json")))
 
     def test_verzoegert(self):
         st = MixerState()

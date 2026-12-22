@@ -7,14 +7,14 @@ HTTP liefert die Dateien aus web/, /ws ist die WebSocket-Verbindung. Nachrichten
 
 Client → Dienst
   {"t":"hello","pin":"1234"} oder {"t":"hello","token":"…"}     zuerst, innerhalb von 10 s
-  {"t":"set","p":"ch.9.fader","v":-10}                          "einzeln":true bewegt einen Fader ohne seine Gruppe
-  {"t":"save","ja":true}                                         Save into the unit
+  {"t":"set","p":"ch.9.fader","v":-10}                          "single":true bewegt einen Fader ohne seine Gruppe
+  {"t":"save","confirm":true}                                         Save into the unit
   {"t":"write_all"}                                              App-Stand komplett ins Gerät
   {"t":"scene.list"} | {"t":"scene.save","name":…} | {"t":"scene.load","name":…} | {"t":"scene.delete","name":…}
   {"t":"ping","id":…,"rtt":ms}                                    Antwort pong; rtt = zuletzt gemessene Laufzeit
-  {"t":"config","start":"schreiben"|"unveraendert"}             Startverhalten
+  {"t":"config","start":"write"|"keep"}             Startverhalten
   {"t":"pin.change","old":"1234","new":"5678"}                   macht alle gespeicherten Anmeldungen ungültig
-  set auf device.clock (extern) oder device.optical_high braucht zusätzlich "ja":true
+  set auf device.clock (extern) oder device.optical_high braucht zusätzlich "confirm":true
 
 Dienst → Client
   {"t":"welcome","token":…,"snapshot":{…},"device":{…},"scenes":[…]}
@@ -374,13 +374,13 @@ class Hub:
                 return client.push({"t": "error", "code": "set", "msg": "Pfad fehlt"})
             external = (path == "device.clock" and value != "INTERNAL") or \
                 (path == "device.optical_high" and self.state.data["device"]["clock"] == "OPTICAL")
-            if external and msg.get("ja") is not True:
+            if external and msg.get("confirm") is not True:
                 return client.push({"t": "error", "code": "clock", "p": path, "v": self._snap([path]).get(path),
-                                    "msg": "Externe Clock braucht ja:true"})
+                                    "msg": "Externe Clock braucht confirm:true"})
             scopes = self._scope(path)
             before, was_unsaved = self._snap(scopes), self.state.unsaved
             try:
-                msgs = self.state.set(path, value, mode=self.device.mode or 1, alone=msg.get("einzeln") is True)
+                msgs = self.state.set(path, value, mode=self.device.mode or 1, alone=msg.get("single") is True)
             except StateError as e:
                 cur = None
                 try:
@@ -411,8 +411,8 @@ class Hub:
             if self.state.unsaved != was_unsaved:
                 self.broadcast_device()
         elif t == "save":
-            if msg.get("ja") is not True:
-                return client.push({"t": "error", "code": "save", "msg": "Speichern braucht ja:true"})
+            if msg.get("confirm") is not True:
+                return client.push({"t": "error", "code": "save", "msg": "Speichern braucht confirm:true"})
             await self.flush_pending()
             try:
                 await asyncio.to_thread(self.device.send, P.save_into_unit(), {ALLOW_SAVE})

@@ -1,6 +1,6 @@
 """Nachrichtenformat des TASCAM US-20x20 (Vendor-Requests auf Endpoint 0).
 
-Reine Bibliothek: kein USB, kein Netz. Grundlage ist docs/USB-SCHNITTSTELLE.md.
+Reine Bibliothek: kein USB, kein Netz. Grundlage ist docs/USB-PROTOCOL.md.
 
 Eine Nachricht ist eine Folge von Elementen <Tag> <Typ> <Wert>:
   Typ 01 ohne Wert, 02 ein Byte, 03 zwei Bytes LE, 04 vier Bytes LE, 05 Länge + ASCII.

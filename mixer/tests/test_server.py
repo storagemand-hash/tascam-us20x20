@@ -144,7 +144,7 @@ class Dienst(unittest.IsolatedAsyncioTestCase):
         await a.send(json.dumps({"t": "save"}))
         self.assertEqual((await self.until(a, "error"))["code"], "save")
         await a.send(json.dumps({"t": "set", "p": "ch.1.mute", "v": True}))
-        await a.send(json.dumps({"t": "save", "ja": True}))
+        await a.send(json.dumps({"t": "save", "confirm": True}))
         while True:
             d = await self.until(a, "device")
             if not d["unsaved"] and P.save_into_unit() in self.hub.device.sent:
@@ -204,7 +204,7 @@ class Dienst(unittest.IsolatedAsyncioTestCase):
 
     async def test_clients_config_pin(self):
         a, wa = await self.login()
-        self.assertEqual(wa["config"]["start"], "unveraendert")
+        self.assertEqual(wa["config"]["start"], "keep")
         m = await self.until(a, "clients")
         self.assertEqual([c["id"] for c in m["list"]], [wa["you"]])
         b, wb = await self.login()
@@ -212,9 +212,9 @@ class Dienst(unittest.IsolatedAsyncioTestCase):
         await b.close()
         await self.until(a, "clients", cond=lambda m: len(m["list"]) == 1)
 
-        await a.send(json.dumps({"t": "config", "start": "schreiben"}))
-        self.assertEqual((await self.until(a, "config"))["start"], "schreiben")
-        self.assertEqual(self.store.load_config()["start"], "schreiben")
+        await a.send(json.dumps({"t": "config", "start": "write"}))
+        self.assertEqual((await self.until(a, "config"))["start"], "write")
+        self.assertEqual(self.store.load_config()["start"], "write")
         await a.send(json.dumps({"t": "config", "start": "egal"}))
         self.assertEqual((await self.until(a, "error"))["code"], "config")
 
@@ -239,7 +239,7 @@ class Dienst(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((err["code"], err["v"]), ("clock", "INTERNAL"))
         self.assertEqual(self.hub.state.data["device"]["clock"], "INTERNAL")
         n = len(dev.sent)
-        await a.send(json.dumps({"t": "set", "p": "device.clock", "v": "WORD", "ja": True}))
+        await a.send(json.dumps({"t": "set", "p": "device.clock", "v": "WORD", "confirm": True}))
         await self.until_change(a, "device.clock")
         self.assertIn(P.clock_source(2), dev.sent[n:])
         await a.send(json.dumps({"t": "set", "p": "device.clock", "v": "INTERNAL"}))

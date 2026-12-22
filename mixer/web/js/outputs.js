@@ -1,4 +1,4 @@
-// Seite „Ausgänge“ nach entwurf/Outputs2.dc.html: je Ausgang eine Quelle, Standard-Belegungen, PC → Stereo-Bus.
+// Seite „Ausgänge“ nach mockups/Outputs2.dc.html: je Ausgang eine Quelle, Standard-Belegungen, PC → Stereo-Bus.
 import { el } from './controls.js';
 
 const COL = { master: '#d8443a', aux1: '#c6b6ee', aux: '#8fd0ee', pc: '#9ee6b8' };

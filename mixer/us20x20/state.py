@@ -17,7 +17,7 @@ Jeder Wert hat einen Pfad, den auch die Oberfläche benutzt:
                                                                   Kompressor, Mute und Solo gleich, Fader fahren
                                                                   gemeinsam in dB; Paare 1+2, 3+4 … auch im Gerät
                                                                   als Kompressor-Link
-  ch.<n>.aux.<1–4>.tap | level                                    tap "aus" | "pre" | "post"
+  ch.<n>.aux.<1–4>.tap | level                                    tap "off" | "pre" | "post"
   master.fader | mute
   aux.<1–4>.master
   reverb.type | predelay | time | diffusion | return | on        type "HALL" …, time in s
@@ -39,7 +39,7 @@ ROUTE_KEY = {MODE_AUDIO: "audio", MODE_MIXER: "mixer"}
 EQ_START = {1: dict(gain=0, freq=80, q=None), 2: dict(gain=0, freq=300, q=1),
             3: dict(gain=0, freq=1200, q=1), 4: dict(gain=0, freq=5000, q=None)}
 RATIOS = [b / 10 if b != 255 else math.inf for b in P.COMP_RATIO_BYTES]
-TAPS = {"aus": P.TAP_OFF, "pre": P.TAP_PRE, "post": P.TAP_POST}
+TAPS = {"off": P.TAP_OFF, "pre": P.TAP_PRE, "post": P.TAP_POST}
 CLOCKS = {"INTERNAL": 1, "WORD": 2, "COAXIAL": 3, "OPTICAL": 4}
 COAX = {"S/PDIF": 1, "AES/EBU": 2}
 RATES = [44100, 48000, 88200, 96000, 176400, 192000]
@@ -72,7 +72,7 @@ def default_state() -> dict:
             "name": "", "fader": 0, "pan": 0, "mute": False, "solo": False, "phase": False,
             "eq": {"on": False, **{b: dict(v) for b, v in EQ_START.items()}},
             "comp": dict(threshold=0, ratio=1.0, attack=2, release=10, gain=0, on=False, link=False),
-            "aux": {a: dict(tap="aus", level=None) for a in range(1, 5)},
+            "aux": {a: dict(tap="off", level=None) for a in range(1, 5)},
         }
     p = P.REVERB_PRESETS[1]
     return {
@@ -243,6 +243,8 @@ class MixerState:
                     continue
                 if isinstance(dst[key], dict) and isinstance(v, dict):
                     merge(dst[key], v)
+                elif key == "tap" and v == "aus":           # stored by older versions
+                    dst[key] = "off"
                 else:
                     dst[key] = math.inf if v == "inf" else v
         merge(base, obj)

@@ -20,8 +20,8 @@ import time
 
 from .state import MixerState
 
-START_WRITE = "schreiben"           # App-Stand nach dem Verbinden ins Gerät schreiben
-START_KEEP = "unveraendert"         # Gerät unverändert lassen
+START_WRITE = "write"           # App-Stand nach dem Verbinden ins Gerät schreiben
+START_KEEP = "keep"         # Gerät unverändert lassen
 DEFAULT_CONFIG = {"port": 8020, "host": "0.0.0.0", "start": START_KEEP, "pin_hash": None}
 SCENE_NAME = re.compile(r"^[\w äöüÄÖÜß.,()+-]{1,40}$")
 
@@ -95,6 +95,7 @@ class Store:
     def load_config(self) -> dict:
         cfg = dict(DEFAULT_CONFIG)
         cfg.update(read_json(self.dir / "config.json", {}) or {})
+        cfg["start"] = {"schreiben": START_WRITE, "unveraendert": START_KEEP}.get(cfg["start"], cfg["start"])  # stored by older versions
         return cfg
 
     def save_config(self, cfg: dict):
@@ -113,7 +114,7 @@ class Store:
         try:
             st = MixerState.from_json(obj.get("mixer", obj))
         except ValueError:
-            bad = self.state_file.with_name(f"state.kaputt-{int(time.time())}.json")
+            bad = self.state_file.with_name(f"state.broken-{int(time.time())}.json")
             os.replace(self.state_file, bad)
             return MixerState()
         st.unsaved = bool(obj.get("unsaved", False))
