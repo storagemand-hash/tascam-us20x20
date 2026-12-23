@@ -141,7 +141,7 @@ mkdir C:\tascam
 cd C:\tascam
 claude
 ```
-On first start, sign in with the **team account** in the browser.
+On first start, sign in with your Claude account in the browser.
 
 ### B10. Project rules for Claude
 Create the file `C:\tascam\CLAUDE.md` with this content:
