@@ -56,7 +56,7 @@ There is only one `snd-usb-audio`. If another self-built driver is loaded, e.g. 
 | `build/patches/` | the driver patches, authoritative version |
 | `desktop/` | create (`install.sh`, run by `setup.sh`) or remove (`remove.sh`) the application menu entries |
 | `icons/` | icons for the application menu |
-| `tests/` | `pw-test.sh` (PipeWire) and `jack-test.sh` (JACK), sections 5.3/5.4 in `docs/DRIVER.md` |
+| `tests/` | `pw-test.sh` (PipeWire), `jack-test.sh` (JACK) and `midi-test.sh` (MIDI), sections 5.3–5.5 in `docs/DRIVER.md` |
 | `docs/DRIVER.md` | detailed guide, background, measurement results, patch contents |
 | `logs/` | created when running: logs of all scripts, look there when there are problems |
 

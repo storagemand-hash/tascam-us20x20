@@ -13,7 +13,7 @@ Tested on 2026-12-19:
 | Connection | USB 3.0, additionally checked on USB 2.0 (via hub, High Speed) |
 | Device | USB ID `0644:8053`, MODE button set to "AUDIO I/F" (only in this mode does it exchange audio with the computer) |
 
-This does **not** make the device's DSP mixer (EQ, compressor, routing) controllable. It is only about audio input and output.
+This does **not** make the device's DSP mixer (EQ, compressor, routing) controllable. It is only about audio input and output; MIDI works without a patch (section 5.5).
 
 Files in the `driver/` folder of the repository:
 
@@ -27,7 +27,7 @@ Files in the `driver/` folder of the repository:
 | `build/setup-mok.sh` | creates and enrolls the Secure Boot key (section 2.3) |
 | `build/patches/` | the two driver patches, **authoritative version** |
 | `desktop/`, `icons/` | application menu group "TASCAM US-20x20" with "Load driver" and "Unload driver" |
-| `tests/pw-test.sh`, `tests/jack-test.sh` | automatic tests for PipeWire and JACK (sections 5.3/5.4) |
+| `tests/pw-test.sh`, `tests/jack-test.sh`, `tests/midi-test.sh` | automatic tests for PipeWire, JACK and MIDI (sections 5.3–5.5) |
 | `logs/` | created when running: logs of setup, build, load, unload and tests (not in git) |
 
 The expected behavior according to the manual and the USB descriptors is in `../background/device/`.
@@ -348,6 +348,35 @@ Result on the test machine (48 kHz, 20 inputs and 20 outputs, load: sine on outp
 | pw-jack | 128 samples | 30 s continuous operation: 0, at startup at most 1 |
 
 The automatic test script `driver/tests/jack-test.sh` checks all of this (`… jack-test.sh B` tests only the variant via PipeWire).
+
+### 5.5 MIDI
+
+MIDI runs with the standard USB MIDI class; the patches do not change it. The device reports two ports:
+
+| Port | Use |
+|---|---|
+| `hw:US20x20,0,0` "MIDI IN" / "MIDI OUT" | the MIDI jacks on the device |
+| `hw:US20x20,0,1` "MIDI 2" | purpose unknown, not tested; nothing should be sent there |
+
+**Misleading port name:** Linux combines the two jacks into one port for both directions and gives it only one name. `amidi -l` shows it as "US-20x20 MIDI IN", `aconnect -l` as "US-20x20 MIDI OUT".
+REAPER also lists "US-20x20 MIDI OUT" under the MIDI **inputs**. This is the right entry: it delivers what arrives at the MIDI IN jack.
+
+For the test, connect MIDI OUT to MIDI IN on the device with one MIDI cable:
+
+```bash
+bash driver/tests/midi-test.sh     # about 45 s, log: driver/logs/midi-test.log
+```
+
+Result on 2026-12-23 (ThinkPad X1 Yoga Gen 6, kernel `7.0.0-56-generic`, USB 3.0), the same with the Ubuntu driver and with the patched driver:
+
+- All message types, SysEx of 4 kB and back-to-back clock messages arrive without errors, as do notes for 5 s at 3000 bytes/s (the cable manages 3125).
+- Round trip OUT → IN: median 1.2 to 1.4 ms, maximum about 2 ms.
+- Running audio (20 channels in and out, 48 kHz) makes no difference.
+
+**Limit for large transfers:** The device accepts MIDI data faster than the cable can send it, and does not slow the computer down. If more than about 7 kB is waiting, the rest is lost without an error message (7050 bytes at once arrived completely, 7500 did not). MIDI continues to work normally afterwards.
+This matters only for large SysEx dumps: set a pause between the blocks or a limited rate in the program.
+
+**USB MIDI adapters as the other end:** With a no-name adapter (USB ID `fc02:0101`), bytes were lost or changed when both directions were active, and some back-to-back clock messages were missing. With the direct cable these errors do not occur, so they come from the adapter. Therefore always test with the direct cable.
 
 ---
 

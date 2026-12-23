@@ -28,6 +28,8 @@ Two faults in audio operation had to be fixed:
 - **Sample rate:** With 20 channels the device sounds distorted from 176.4 kHz upward. The fix limits 20 channels to at most 96 kHz; above that the driver uses the 12-channel setting.
 - **Capture only:** A recording without simultaneous playback aborts with "Input/output error", because the device only starts its clock together with playback. The fix keeps the playback endpoint running with silence during every recording.
 
+MIDI was tested afterwards, on 2026-12-23: it works without a patch. The only limit is that the device drops data when more than about 7 kB is waiting to be sent (`driver/docs/DRIVER.md`, section 5.5).
+
 The result is the folder `driver/`: it builds the patched driver, signs it for Secure Boot and loads it via two launchers in the "TASCAM US-20x20" menu.
 
 Already at this stage the sister device US-16x08 served as the model for the mixer. The kernel has a mixer driver for it (`mixer_us16x08.c`).
