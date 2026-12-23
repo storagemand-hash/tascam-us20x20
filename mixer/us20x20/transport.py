@@ -19,8 +19,12 @@ class DeviceGone(Exception):
     """Device not found or unplugged during access."""
 
 
+class TransferFailed(DeviceGone):
+    """Transfer failed (e.g. timeout), but the device is probably still there: try again."""
+
+
 class Refused(Exception):
-    """Message not documented or not permitted."""
+    """Message not documented, not permitted or rejected by the device."""
 
 
 ALLOW_SAVE = "save"
@@ -81,7 +85,9 @@ class UsbTransport:
             if e.errno in (19, 5) or "No such device" in str(e):     # ENODEV, EIO
                 self.dev = None
                 raise DeviceGone(str(e)) from None
-            raise
+            if e.errno == 32:                                        # EPIPE: sending it again would not help
+                raise Refused(f"rejected by the device: {e}") from None
+            raise TransferFailed(str(e)) from None
 
     def send(self, data: bytes, allow=frozenset()):
         check(data, allow)

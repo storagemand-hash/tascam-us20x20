@@ -262,7 +262,7 @@ export function createDevicePage(binder, conn, { onSave }) {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toast.hidden = true; }, 4000);
   }
-  conn.addEventListener('error', (e) => { if (['clock', 'config', 'scene'].includes(e.detail.code)) note(e.detail.msg, true); });
+  conn.addEventListener('error', (e) => { if (['clock', 'config', 'scene', 'device'].includes(e.detail.code)) note(e.detail.msg, true); });
 
   function renderDevice(d) {
     lcdVals.name.textContent = d.name || 'US-20x20';

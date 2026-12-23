@@ -11,13 +11,31 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import usb.core                                         # noqa: E402
 from websockets.asyncio.client import connect           # noqa: E402
 
 from us20x20 import protocol as P                       # noqa: E402
 from us20x20 import server as S                         # noqa: E402
 from us20x20.store import Store                         # noqa: E402
+from us20x20.transport import DeviceGone, UsbTransport  # noqa: E402
 
 PIN = "4711"
+
+
+class StubUsb:
+    """Stands in for the pyusb device: records messages or fails with a USB error."""
+
+    def __init__(self):
+        self.errno, self.failed, self.sent = None, 0, []
+
+    def ctrl_transfer(self, reqtype, req, value, index, data, timeout=None):
+        if self.errno:
+            self.failed += 1
+            raise usb.core.USBError("simulated", errno=self.errno)
+        self.sent.append(bytes(data))
+
+    def commands(self):
+        return [P.encode_commands([c]) for m in self.sent for c in P.parse_commands(m)]
 
 
 class Service(unittest.IsolatedAsyncioTestCase):
@@ -247,6 +265,90 @@ class Service(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0.15)
         cmds = [c for m in dev.sent[n:] for c in P.parse_commands(m)]
         self.assertIn(P.parse_commands(P.clock_source(1))[0], cmds)
+        await a.close()
+
+
+    # USB timeouts: the fake device sends through the real transport onto a stub of the USB device
+    def usb_stub(self):
+        hub, stub = self.hub, StubUsb()
+        t = UsbTransport()
+        t.dev = stub
+
+        def send(data, allow=frozenset()):
+            if not hub.device.connected:
+                raise DeviceGone("not connected")
+            t.send(data, allow)
+        hub.device.send = send
+        return stub
+
+    async def wait_for(self, cond, timeout=3.0):
+        end = asyncio.get_running_loop().time() + timeout
+        while not cond():
+            self.assertLess(asyncio.get_running_loop().time(), end, "timed out")
+            await asyncio.sleep(0.02)
+
+    async def test_changes_survive_usb_timeout(self):
+        stub = self.usb_stub()
+        a, _ = await self.login()
+        stub.errno = 110
+        await a.send(json.dumps({"t": "set", "p": "ch.9.fader", "v": -10}))
+        await a.send(json.dumps({"t": "set", "p": "ch.4.pan", "v": 5}))
+        await self.wait_for(lambda: stub.failed >= 1)
+        await a.send(json.dumps({"t": "set", "p": "ch.9.fader", "v": -20}))     # newer value during the fault
+        await self.until(a, "changed", cond=lambda m: ["ch.9.fader", -20] in m["c"])
+        stub.errno = None
+        await self.wait_for(lambda: P.pan(4, 5) in stub.commands() and P.fader(9, -20) in stub.commands())
+        self.assertNotIn(P.fader(9, -10), stub.commands())         # an outdated value is not sent afterwards
+        await a.send(json.dumps({"t": "set", "p": "ch.9.fader", "v": -3}))      # and it keeps working
+        await self.wait_for(lambda: P.fader(9, -3) in stub.commands())
+        await a.close()
+
+    async def test_changes_during_reconnect(self):
+        stub, dev = self.usb_stub(), self.hub.device
+        a, _ = await self.login()
+        for stalled, value in ((True, -11), (False, -12)):
+            dev.stalled = stalled
+            dev.unplug()
+            await a.send(json.dumps({"t": "set", "p": "ch.9.fader", "v": value}))
+            await self.until_change(a, "ch.9.fader")
+            await asyncio.sleep(0.1)
+            dev.plug()
+            if stalled:                                            # short fault: sent after reconnecting
+                await self.wait_for(lambda: P.fader(9, -11) in stub.commands())
+        await asyncio.sleep(0.8)                                   # really unplugged: device stays unchanged
+        self.assertNotIn(P.fader(9, -12), stub.commands())
+        await a.close()
+
+    async def test_save_during_usb_timeout(self):
+        stub = self.usb_stub()
+        a, _ = await self.login()
+        await a.send(json.dumps({"t": "set", "p": "ch.9.fader", "v": -10}))
+        await self.wait_for(lambda: P.fader(9, -10) in stub.commands())
+        stub.errno = 110
+        for change in (False, True):                               # save itself fails / a change is still pending
+            if change:
+                await a.send(json.dumps({"t": "set", "p": "ch.9.fader", "v": -15}))
+            await a.send(json.dumps({"t": "save", "confirm": True}))
+            self.assertEqual((await self.until(a, "error"))["code"], "device")
+            self.assertTrue(self.hub.state.unsaved)
+        stub.errno = None
+        await self.wait_for(lambda: P.fader(9, -15) in stub.commands())
+        self.assertNotIn(P.save_into_unit(), stub.commands())      # never saved later without being asked
+        await a.send(json.dumps({"t": "save", "confirm": True}))
+        await self.wait_for(lambda: P.save_into_unit() in stub.commands())
+        await a.close()
+
+    async def test_rejected_message_does_not_block(self):
+        stub = self.usb_stub()
+        a, _ = await self.login()
+        stub.errno = 32                                            # EPIPE: the device rejects the message
+        await a.send(json.dumps({"t": "set", "p": "ch.9.fader", "v": -10}))
+        await self.wait_for(lambda: stub.failed >= 1)
+        stub.errno = None
+        await a.send(json.dumps({"t": "set", "p": "ch.4.pan", "v": 5}))
+        await self.wait_for(lambda: P.pan(4, 5) in stub.commands())
+        self.assertEqual(stub.failed, 1)
+        self.assertNotIn(P.fader(9, -10), stub.commands())
         await a.close()
 
 

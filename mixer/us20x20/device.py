@@ -14,7 +14,7 @@ import time
 
 from . import protocol as P
 from .poller import Levels, Poller
-from .transport import DeviceGone, UsbTransport, check
+from .transport import DeviceGone, TransferFailed, UsbTransport, check
 
 
 class RealDevice:
@@ -25,6 +25,7 @@ class RealDevice:
         self.t: UsbTransport | None = None
         self.poller: Poller | None = None
         self.connected = False
+        self.stalled = False                  # disconnected only by failed transfers, not unplugged
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.levels = Levels()
@@ -70,9 +71,13 @@ class RealDevice:
                 self.poller.run()                    # until an error or stop()
                 if self.poller.error:
                     raise self.poller.error
+            except TransferFailed as e:
+                self.stalled = True
+                print(f"Device: {e}, reconnecting")
             except DeviceGone:
-                pass
-            except Exception as e:                   # USB errors of any kind: reconnect
+                self.stalled = False
+            except Exception as e:                   # errors of any other kind: reconnect
+                self.stalled = True
                 print(f"Device: {e!r}")
             if self.connected:
                 self.connected = False
@@ -94,6 +99,7 @@ class FakeDevice:
 
     def __init__(self, mode: int = 1, on_connect=None, on_disconnect=None):
         self.connected = False
+        self.stalled = False
         self.status = {0xC1: mode, 0x18: 48000, 0x1A: 1, 0x1B: 1, 0x32: 200, 0x33: 53, 0x34: "US-20x20 (fake)"}
         self.levels = Levels()
         self.sent: list[bytes] = []

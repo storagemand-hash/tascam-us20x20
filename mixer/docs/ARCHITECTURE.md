@@ -77,6 +77,11 @@ Service → client:
 | `{"t":"pin.changed","token":…}` | new token after a PIN change |
 | `{"t":"error","code":…,"msg":…}` | error |
 
+## USB timeouts
+
+The device sometimes does not answer a control transfer in time. The service then reconnects by itself (2–5 s). Changes that could not be sent stay pending and are sent again, with the latest value of each control. "Save to device" and an external clock are never repeated automatically; the browser gets an error instead.
+If the device was really unplugged, pending changes are dropped and only stay in the service state, so that "Leave device unchanged" holds.
+
 ## Safety
 
 - Only documented messages are sent; `transport.py` checks each one before sending.

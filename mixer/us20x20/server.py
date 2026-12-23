@@ -57,10 +57,11 @@ from . import protocol as P
 from .device import FakeDevice, RealDevice
 from .state import ROUTE_KEY, MixerState, StateError, pack
 from .store import START_KEEP, START_WRITE, Store, check_pin, read_json, write_json
-from .transport import ALLOW_EXTERNAL_CLOCK, ALLOW_SAVE, DeviceGone, Refused
+from .transport import ALLOW_EXTERNAL_CLOCK, ALLOW_SAVE, DeviceGone, Refused, TransferFailed
 
 WEB_DIR = pathlib.Path(__file__).resolve().parent.parent / "web"
 METER_INTERVAL = 0.05
+RETRY_SECONDS = 0.5             # after a failed transfer
 HELLO_TIMEOUT = 10
 MAX_FAILS, LOCK_SECONDS = 5, 60
 TOKEN_DAYS = 180
@@ -205,6 +206,7 @@ class Hub:
         self.clients: set[Client] = set()
         self.pending: "collections.OrderedDict[tuple, bytes]" = collections.OrderedDict()
         self.pending_event = asyncio.Event()
+        self.flush_lock = asyncio.Lock()
         self.fails: dict[str, list] = {}
         self.loop = asyncio.get_running_loop()
         self.last_mode = None
@@ -260,27 +262,56 @@ class Hub:
         if msgs:
             self.pending_event.set()
 
-    async def flush_pending(self):
-        if not self.pending:
-            return
-        msgs = list(self.pending.values())
-        self.pending.clear()
-        if not self.device.connected:
-            return                               # stays in the app state, is sent again on write
-        for m in pack(msgs):
-            try:
-                await asyncio.to_thread(self.device.send, m)
-            except DeviceGone:
-                return
-            except Refused as e:
-                self.log(f"refused: {e}")
+    async def flush_pending(self) -> bool:
+        """Send everything pending. False if something is left over and has to be sent again.
+
+        After a failed transfer (timeout) the unsent messages stay pending, also while the device
+        reconnects. If the device was unplugged, they are dropped: they stay in the app state and
+        are sent again on write.
+        """
+        async with self.flush_lock:              # otherwise an old value could be put back after a newer one was sent
+            if not self.pending:
+                return True
+            if not self.device.connected:
+                if self.device.stalled:
+                    return False
+                self.pending.clear()
+                return True
+            msgs = list(self.pending.values())
+            self.pending.clear()
+            for m in pack(msgs):
+                n = size = 0                     # number of commands in this message
+                while size < len(m):
+                    size += len(msgs[n])
+                    n += 1
+                try:
+                    await asyncio.to_thread(self.device.send, m)
+                except DeviceGone as e:
+                    if isinstance(e, TransferFailed):
+                        self.log(f"sending failed, trying again: {e}")
+                    newer = self.pending
+                    self.pending = collections.OrderedDict((block_key(x), x) for x in msgs)
+                    for k, x in newer.items():   # values changed in the meantime win
+                        self.pending.pop(k, None)
+                        self.pending[k] = x
+                    return False
+                except Refused as e:
+                    self.log(f"refused: {e}")
+                del msgs[:n]
+            return True
 
     async def sender(self):
         while True:
             await self.pending_event.wait()
             self.pending_event.clear()
-            await self.flush_pending()
-            await asyncio.sleep(0.01)            # bundles fast fader moves
+            try:
+                done = await self.flush_pending()
+            except Exception as e:               # this task must never end, or no change reaches the device any more
+                self.log(f"sending failed: {e!r}")
+                done = True
+            if not done:
+                self.pending_event.set()
+            await asyncio.sleep(0.01 if done else RETRY_SECONDS)     # 0.01 bundles fast fader moves
 
     async def write_all(self):
         mode = self.device.mode or 1
@@ -393,8 +424,8 @@ class Hub:
                 for m in msgs:
                     try:
                         await asyncio.to_thread(self.device.send, m, {ALLOW_EXTERNAL_CLOCK})
-                    except DeviceGone:
-                        pass
+                    except (DeviceGone, Refused) as e:       # not repeated on its own: only on request
+                        client.push({"t": "error", "code": "device", "msg": f"clock not switched: {e}"})
                 msgs = []
                 self.log(f"Clock: {self.state.data['device']['clock']}")
             self.queue_msgs(msgs)
@@ -413,9 +444,13 @@ class Hub:
         elif t == "save":
             if msg.get("confirm") is not True:
                 return client.push({"t": "error", "code": "save", "msg": "save needs confirm:true"})
-            await self.flush_pending()
+            if not await self.flush_pending():               # otherwise an incomplete state would be saved
+                return client.push({"t": "error", "code": "device", "msg": "device does not respond, not saved"})
             try:
                 await asyncio.to_thread(self.device.send, P.save_into_unit(), {ALLOW_SAVE})
+            except (TransferFailed, Refused):
+                return client.push({"t": "error", "code": "device",
+                                    "msg": "no confirmation from the device, please save again"})
             except DeviceGone:
                 return client.push({"t": "error", "code": "device", "msg": "device not connected"})
             self.state.unsaved = False
