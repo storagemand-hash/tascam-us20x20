@@ -19,7 +19,7 @@ Usage:
   python tascam_decoder.py FILE.pcapng --short       one line per changed parameter (block/channel/tag: values)
 
 Tested on 2026-12-21 on usbmon captures (fw102/20, 21, 22).
-For USBPcap captures, check before first use, see CLAUDE.md "Self-test".
+For USBPcap captures, check before first use, see "Self-test" in background/vm/analysis-agent-instructions.md.
 """
 import argparse, os, shutil, subprocess, sys
 from collections import OrderedDict, defaultdict

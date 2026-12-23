@@ -38,7 +38,7 @@ The kernel source is not in the repository. `driver/build/build.sh` fetches it f
 - Work happens on the `develop` branch; `main` contains only accepted states.
 - Every change comes with its test cases: `driver/tests/`, `mixer/tests/`.
 - Mixer tests without a device: `cd mixer && python3 -m unittest discover -s tests`
-- Large files (USB captures, manuals, Windows installers) are not in the repository but in an archive next to it (`../tascam-us20x20-archiv/`). Tools that need them find them there or through an environment variable.
+- USB captures, manuals and Windows installers are not published (size, copyright). They are only needed to repeat the protocol analysis, not to use, build or test the project. [`background/ARCHIVE.md`](background/ARCHIVE.md) lists where they are needed and how to get or create them.
 
 ## Safety at the device
 
@@ -46,4 +46,4 @@ The mixer only sends messages documented in [`mixer/docs/USB-PROTOCOL.md`](mixer
 
 ## License
 
-GPL-2.0, see [`LICENSE`](LICENSE). TASCAM is a trademark of TEAC Corporation; this project is not affiliated with the manufacturer.
+GPL-2.0, see [`LICENSE`](LICENSE). This project is not affiliated with the manufacturer.

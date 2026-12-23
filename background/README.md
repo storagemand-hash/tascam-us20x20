@@ -16,10 +16,14 @@ Material that is not needed to use the project but explains where the knowledge 
 |---|---|---|
 | `tascam_decoder.py` | Linux, Windows | decodes the vendor messages of a capture (needs `tshark`) |
 | `usb_analysis.py` | Linux, Windows | shows all non-audio transfers of a capture as a table |
-| `check_doc.py` | Windows VM | checks the examples in `USB-PROTOCOL.md` against the captures |
+| `check_doc.py` | Linux, Windows | checks the examples in `USB-PROTOCOL.md` against the captures (needs `tshark`) |
 | `panel.py`, `capture.py` | Windows VM | operate the panel with the mouse and have the host record a capture |
 | `tone.py`, `iso.py` | Windows VM | play a test tone, read levels from the audio stream of a capture |
 
-The captures themselves (about 700 MB) are not in the repository. The scripts expect them in the archive next to the repository (`../tascam-us20x20-archiv/mitschnitte/`) (stored there as `mitschnitte.zip`, unpack it first) or via the environment variable `CAPTURES`. The instructions in `vm/` describe the original setup with the share as drive `Z:`; the paths there are historical.
+The captures themselves (about 700 MB), manuals and installers are not published. [`ARCHIVE.md`](ARCHIVE.md) lists which tools need them. How to get or create them:
+
+- Captures: [`protocol-evidence/README.md`](protocol-evidence/README.md)
+- Windows VM, installers, manuals: [`vm/README.md`](vm/README.md)
+- Test data of the mixer: [`../mixer/tests/data/README.md`](../mixer/tests/data/README.md)
 
 The kernel model for a later mixer driver is `sound/usb/mixer_us16x08.c` (sister device US-16x08) in the Linux kernel.

@@ -1,5 +1,8 @@
-"""Checks USB-PROTOCOL.md: examples against real captures, tags and links for completeness."""
-import glob, os, re, subprocess, sys
+"""Checks USB-PROTOCOL.md: examples against real captures, tags and links for completeness.
+
+  CAPTURES=FOLDER python3 check_doc.py      needs tshark; captures: see ../protocol-evidence/README.md
+"""
+import glob, os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -7,7 +10,7 @@ sys.path.insert(0, HERE)
 import tascam_decoder as D
 DOC = os.path.join(REPO, "mixer", "docs", "USB-PROTOCOL.md")
 M = os.environ.get("CAPTURES", os.path.join(os.path.dirname(REPO), "tascam-us20x20-archiv", "mitschnitte")) + "/"
-TS = r"C:\Program Files\Wireshark\tshark.exe"
+TS = shutil.which("tshark") or r"C:\Program Files\Wireshark\tshark.exe"
 t = open(DOC, encoding="utf-8").read()
 examples = []
 for block in re.findall(r"```\n(.*?)```", t, re.S):
@@ -20,6 +23,10 @@ def read_capture(f):
                         "-e", "usb.data_fragment", "-e", "usb.control.Response"], capture_output=True, text=True)
     return {line.strip().replace(":", "") for line in r.stdout.splitlines()}
 files = [f for f in glob.glob(M + "*.pcapng") + glob.glob(M + "fw200/*.pcapng") if os.path.getsize(f) < 3e6]
+if not files:
+    sys.exit(f"No captures in {M}\nThey are not published. How to create them: background/protocol-evidence/README.md")
+if not os.path.exists(TS):
+    sys.exit("tshark not found (Ubuntu: sudo apt install tshark)")
 with ThreadPoolExecutor(2) as ex:
     seen = set().union(*ex.map(read_capture, files))
 missing = [b for b in examples if not any(b in h for h in seen)]

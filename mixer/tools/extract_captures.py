@@ -42,7 +42,7 @@ def read_capture(path):
 def main():
     files = sorted(FOLDER.rglob("*.pcapng"))
     if not files:
-        sys.exit(f"no captures in {FOLDER}")
+        sys.exit(f"no captures in {FOLDER}\nThey are not published, see tests/data/README.md")
     sent_n, sent_first, replies = collections.Counter(), {}, set()
     with ThreadPoolExecutor(4) as ex:
         for path, sent, e in ex.map(read_capture, files):
